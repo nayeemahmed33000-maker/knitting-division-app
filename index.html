@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Knitting Division — Chaity Composite</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#65a30d">
+<meta name="theme-color" content="#58701a">
 <link rel="icon" href="icon-192.png">
 <script src="config.js"></script>
 <style>
-:root{--lime:#84cc16;--lime-d:#65a30d;--lime-dd:#4d7c0f;--ink:#1a2e05;--mut:#64748b;--line:#e2e8f0;--bg:#f7fee7;--card:#fff;--amber:#d97706;--red:#dc2626;--blue:#2563eb}
+:root{--lime:#58701a;--lime-d:#58701a;--lime-dd:#465a14;--ink:#2b3510;--mut:#64748b;--line:#e2e8f0;--bg:#f4f6ea;--card:#fff;--amber:#d97706;--red:#d6272c;--blue:#2563eb}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55}
 button{font-family:inherit;cursor:pointer}
@@ -32,28 +32,28 @@ label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px;color:#3341
 h2{font-size:20px;margin-bottom:4px}
 h3{font-size:16px;margin-bottom:8px}
 .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700}
-.b-green{background:#dcfce7;color:#166534}.b-amber{background:#fef3c7;color:#92400e}.b-red{background:#fee2e2;color:#991b1b}.b-grey{background:#f1f5f9;color:#475569}.b-blue{background:#dbeafe;color:#1e40af}
+.b-green{background:#e6ebcf;color:#3f5212}.b-amber{background:#fef3c7;color:#92400e}.b-red{background:#fee2e2;color:#991b1b}.b-grey{background:#f1f5f9;color:#475569}.b-blue{background:#dbeafe;color:#1e40af}
 .progress{height:9px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin:6px 0}
 .progress>div{height:100%;background:var(--lime);border-radius:6px}
 /* ---- login ---- */
-#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#ecfccb,#f7fee7 55%,#fff)}
-.login-box{background:#fff;border-radius:20px;padding:28px 24px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(101,163,13,.18);border-top:6px solid var(--lime)}
-.login-box .logo{width:64px;height:64px;background:var(--lime-d);color:#fff;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;margin-bottom:12px}
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#e9edda,#f4f6ea 55%,#fff)}
+.login-box{background:#fff;border-radius:20px;padding:28px 24px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(88,112,26,.18);border-top:6px solid var(--lime)}
+.login-box .logo-img{width:150px;border-radius:14px;display:block;margin:0 auto 14px;box-shadow:0 4px 14px rgba(88,112,26,.25)}
 .login-box h1{font-size:22px}.login-box p{color:var(--mut);font-size:14px;margin:4px 0 16px}
 .err{background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px;display:none}
-.ok{background:#dcfce7;color:#166534;padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px;display:none}
+.ok{background:#e6ebcf;color:#3f5212;padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px;display:none}
 /* ---- shell ---- */
 #app{display:none}
-.sidebar{position:fixed;left:0;top:0;bottom:0;width:250px;background:#1a2e05;color:#ecfccb;padding:18px 12px;z-index:50;overflow-y:auto;transition:transform .25s}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:250px;background:#3d4d12;color:#eef2dc;padding:18px 12px;z-index:50;overflow-y:auto;transition:transform .25s}
 .sidebar .brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:12px}
-.sidebar .brand .mk{width:42px;height:42px;background:var(--lime);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#1a2e05}
+.sidebar .brand .brand-logo{width:42px;height:42px;border-radius:10px;object-fit:cover;flex:none}
 .sidebar .brand b{color:#fff;font-size:16px;display:block;line-height:1.2}
-.sidebar .brand span{font-size:11px;color:#bef264}
-.nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;color:#d9f99d;padding:11px 12px;border-radius:10px;font-size:15px;font-weight:600;margin-bottom:2px}
+.sidebar .brand span{font-size:11px;color:#d7e0b8}
+.nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;color:#d7e0b8;padding:11px 12px;border-radius:10px;font-size:15px;font-weight:600;margin-bottom:2px}
 .nav-item:hover{background:rgba(255,255,255,.08)}
-.nav-item.active{background:var(--lime);color:#1a2e05}
+.nav-item.active{background:var(--lime);color:#fff}
 .nav-item .cnt{margin-left:auto;background:#f59e0b;color:#fff;font-size:11px;padding:1px 8px;border-radius:12px;font-weight:800}
-.nav-item.active .cnt{background:#1a2e05;color:#fde68a}
+.nav-item.active .cnt{background:#fff;color:#465a14}
 .side-user{margin-top:18px;border-top:1px solid rgba(255,255,255,.15);padding:14px 8px 4px;font-size:13px}
 .side-user b{color:#fff;display:block;font-size:14px}
 .main{margin-left:250px;min-height:100vh}
@@ -79,14 +79,14 @@ h3{font-size:16px;margin-bottom:8px}
 .tab.active{background:var(--lime-d);color:#fff}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{border:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
-th{background:#f7fee7;font-weight:700}
+th{background:#f4f6ea;font-weight:700}
 .paste-grid{overflow-x:auto;max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:10px}
 .paste-grid td input{border:none;padding:4px 6px;font-size:13px;width:100%;min-width:90px}
 .paste-grid td.err-cell{background:#fee2e2}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;display:none;align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto}
 .modal.open{display:flex}
 .modal .box{background:#fff;border-radius:16px;padding:20px;max-width:760px;width:100%;margin:auto}
-.upload-box{border:2px dashed var(--lime);border-radius:12px;padding:14px;text-align:center;background:#f7fee7}
+.upload-box{border:2px dashed var(--lime);border-radius:12px;padding:14px;text-align:center;background:#f4f6ea}
 .upload-box .btn{margin:4px}
 .att-thumb{max-width:100%;border-radius:10px;margin-top:8px}
 .hidden{display:none!important}
@@ -101,7 +101,7 @@ th{background:#f7fee7;font-weight:700}
 <!-- ============ LOGIN / FIRST SETUP ============ -->
 <div id="loginScreen">
   <div class="login-box">
-    <div class="logo">K</div>
+    <img src="logo.jpg" alt="Chaity Group" class="logo-img">
     <h1>নিটিং ডিভিশন</h1>
     <p>চৈতী কম্পোজিট লিমিটেড — নারায়ণগঞ্জ</p>
     <div class="err" id="loginErr"></div>
@@ -135,7 +135,7 @@ th{background:#f7fee7;font-weight:700}
 <div id="app">
   <div class="overlay" id="overlay" onclick="closeDrawer()"></div>
   <aside class="sidebar" id="sidebar">
-    <div class="brand"><div class="mk">K</div><div><b>নিটিং ডিভিশন</b><span>চৈতী কম্পোজিট লি.</span></div></div>
+    <div class="brand"><img src="logo.jpg" class="brand-logo" alt="Chaity Group"><div><b>নিটিং ডিভিশন</b><span>চৈতী কম্পোজিট লি.</span></div></div>
     <button class="nav-item" data-page="dashboard" onclick="go('dashboard')">🏠 ড্যাশবোর্ড</button>
     <button class="nav-item" data-page="booking" onclick="go('booking')">📋 বুকিং</button>
     <button class="nav-item" data-page="programme" onclick="go('programme')">🧶 প্রোগ্রাম <span class="cnt hidden" id="progBadge"></span></button>
@@ -453,7 +453,7 @@ function bookingForm(editId){
 }
 function renderParts(){
   $('partsBox').innerHTML = bkParts.map((p,i)=>`
-    <div class="card" style="padding:12px;margin-bottom:10px;background:#f7fee7">
+    <div class="card" style="padding:12px;margin-bottom:10px;background:#f4f6ea">
       <div class="row" style="justify-content:space-between"><b>${esc(p.name)||('পার্ট '+(i+1))}</b>
       <button class="btn sm danger" onclick="bkParts.splice(${i},1);renderParts()">✕ সরান</button></div>
       <div class="grid2">
@@ -602,7 +602,7 @@ function programmeForm(editId){
 }
 function renderPrgParts(){
   const box=$('prgPartsBox'); if(!box) return;
-  box.innerHTML=prgParts.map((pp,i)=>`<div class="card" style="padding:12px;background:#f7fee7"><div class="grid2">
+  box.innerHTML=prgParts.map((pp,i)=>`<div class="card" style="padding:12px;background:#f4f6ea"><div class="grid2">
     <div><label>পার্ট</label><input value="${esc(pp.name)}" onchange="prgParts[${i}].name=this.value"></div>
     <div><label>ফেব্রিক টাইপ</label><input value="${esc(pp.fabricType)}" onchange="prgParts[${i}].fabricType=this.value"></div>
     <div><label>কালার</label><input value="${esc(pp.colour)}" onchange="prgParts[${i}].colour=this.value"></div>
