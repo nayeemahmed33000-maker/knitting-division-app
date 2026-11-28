@@ -1,7 +1,7 @@
 // Knitting Division App service worker.
 // Static assets: cache-first. API calls: network-first, never cached.
-const CACHE = 'knitting-app-v1';
-const ASSETS = ['/', '/index.html', '/manifest.json', '/config.js', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'knitting-app-v2';
+const ASSETS = ['/', '/index.html', '/manifest.json', '/config.js', '/icon-192.png', '/icon-512.png', '/logo.jpg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
