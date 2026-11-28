@@ -321,7 +321,7 @@ async function toggleMachine(id,status){
 
 /* ===== BOOKING ===== */
 let bkTab='production', bkFilter={buyer:'', q:''};
-const DEFAULT_PARTS=[{name:'Body',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''},{name:'Neck',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''},{name:'Collar',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''},{name:'Cuff',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''}];
+const DEFAULT_PARTS=[{name:'Body',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''},{name:'Neck',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''},{name:'Collar',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''},{name:'Cuff',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''}];
 async function renderBooking(){
   const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
   try{
@@ -388,10 +388,11 @@ async function bookingDetail(id){
       <b>শিপমেন্ট</b><span>${esc(b.shipmentDate||'—')}</span><b>বুকিং তারিখ</b><span>${esc(b.bookingDate||'—')}</span>
       <b>ডেলিভারি</b><span>${esc(b.deliveryDate||'—')}</span><b>মার্চেন্ডাইজার</b><span>${esc(b.merchandiser||'—')}</span>
       <b>স্ট্যাটাস</b><span>${esc(b.status||'—')}</span>
+      ${b.kind==='production'? `<b>মোট ফিনিশ ফেব্রিক</b><span>${fmtKg(b.totalFinishKg||0)} কেজি</span><b>মোট গ্রে ফেব্রিক</b><span>${fmtKg(b.totalGrayKg||0)} কেজি</span><b>প্রসেস লস</b><span>${esc(b.processLoss||'—')}${b.processLoss?' %':''}</span>`:''}
     </div>
     <h3>ফেব্রিক পার্টস</h3>
-    ${items.length? `<table><tr><th>পার্ট</th><th>ফেব্রিক</th><th>কালার</th><th>GSM</th><th>Dia</th><th>চাহিদা কেজি</th><th>উৎপাদন</th></tr>
-      ${items.map(it=>`<tr><td>${esc(it.name||it.part||'')}</td><td>${esc(it.fabricType||it.fabric||'')}</td><td>${esc(it.colour||it.color||'')}</td><td>${esc(it.gsm||'')}</td><td>${esc(it.dia||'')}</td><td>${fmtKg(it.requiredKg)}</td><td>${fmtKg(it.producedKg||0)}</td></tr>`).join('')}</table>`
+    ${items.length? `<div style="overflow-x:auto"><table><tr><th>পার্ট</th><th>ফেব্রিক</th><th>কালার</th><th>GSM</th><th>Dia</th><th>চাহিদা কেজি</th><th>উৎপাদন</th>${b.kind==='sample'? '<th>স্টাইল বিবরণ</th><th>ফ্যাব কালার</th><th>ফিন কেজি</th><th>লস %</th><th>মন্তব্য</th>':''}${b.kind==='production'? '<th>কম্পোজিশন</th><th>স্টিচ</th><th>ডায়া/উইডথ</th><th>কনজাম্পশন ফিন</th><th>কনজাম্পশন গ্রে</th>':''}</tr>
+      ${items.map(it=>`<tr><td>${esc(it.name||it.part||'')}</td><td>${esc(it.fabricType||it.fabric||'')}</td><td>${esc(it.colour||it.color||'')}</td><td>${esc(it.gsm||'')}</td><td>${esc(it.dia||'')}</td><td>${fmtKg(it.requiredKg)}</td><td>${fmtKg(it.producedKg||0)}</td>${b.kind==='sample'? `<td>${esc(it.styleDes||'')}</td><td>${esc(it.fabColor||'')}</td><td>${fmtKg(it.finFabQty||0)}</td><td>${esc(it.processLoss||'')}</td><td>${esc(it.remarks||'')}</td>`:''}${b.kind==='production'? `<td>${esc(it.composition||'')}</td><td>${esc(it.stitchLength||'')}</td><td>${esc(it.diaWidth||'')}</td><td>${esc(it.consumptionFin||'')}</td><td>${esc(it.consumptionGray||'')}</td>`:''}</tr>`).join('')}</table></div>`
       : `<p class="muted">পার্ট নেই।</p>`}
     <div class="progress" style="margin-top:10px"><div style="width:${req?Math.min(100,prod/req*100):0}%"></div></div>
     <p class="small">মোট উৎপাদন ${fmtKg(prod)} / ${fmtKg(req)} কেজি · বাকি ${fmtKg(req-prod)} কেজি</p>
@@ -423,13 +424,14 @@ async function deleteBooking(id, label){
   try{ await api('/api/bookings/delete',{id}); toast('বুকিং মোছা হয়েছে।',1); closeModal(); renderBooking(); }catch(e){ toast(e.message); }
 }
 /* ---- booking create/edit form ---- */
-let bkParts=[], bkPendingFile=null, bkEditId=null;
+let bkParts=[], bkPendingFile=null, bkEditId=null, bkIsSample=false;
 function bookingForm(editId, forceKind){
   bkEditId=editId||null; bkPendingFile=null;
   const b=editId? state.bookings.find(x=>x.id===editId):null;
-  bkParts= b? (b.items||b.fabricParts||[]).map(it=>({name:it.name||it.part||'',fabricType:it.fabricType||it.fabric||'',colour:it.colour||it.color||'',gsm:it.gsm||'',dia:it.dia||'',requiredKg:it.requiredKg||''}))
+  bkParts= b? (b.items||b.fabricParts||[]).map(it=>({name:it.name||it.part||'',fabricType:it.fabricType||it.fabric||'',colour:it.colour||it.color||'',gsm:it.gsm||'',dia:it.dia||'',requiredKg:it.requiredKg||'',styleDes:it.styleDes||'',fabColor:it.fabColor||'',remarks:it.remarks||'',sampleFlag:it.sampleFlag||it.sample||'',finFabQty:it.finFabQty||'',processLoss:it.processLoss||'',composition:it.composition||'',stitchLength:it.stitchLength||'',diaWidth:it.diaWidth||'',consumptionFin:it.consumptionFin||'',consumptionGray:it.consumptionGray||'',yarnType:it.yarnType||'',yarnTex:it.yarnTex||'',bodyWidth:it.bodyWidth||'',bodyLength:it.bodyLength||''}))
              : JSON.parse(JSON.stringify(DEFAULT_PARTS));
   const isSample = forceKind ? (forceKind==='sample') : (b? (b.kind==='sample') : (bkTab==='sample'));
+  bkIsSample=isSample;
   openModal(`
     <h2>${b?'বুকিং এডিট করুন':'নতুন বুকিং'}</h2>
     ${gmNote()}
@@ -448,6 +450,9 @@ function bookingForm(editId, forceKind){
       <div><label>বুকিং তারিখ</label><input id="fBkDate" type="date" value="${esc(b? (b.bookingDate||todayISO()): todayISO())}"></div>
       <div><label>ডেলিভারি তারিখ</label><input id="fDeliv" type="date" value="${esc(b? (b.deliveryDate||''): '')}"></div>
       <div><label>মার্চেন্ডাইজার</label><input id="fMerch" value="${esc(b? (b.merchandiser||''): '')}"></div>
+      ${!isSample?`<div><label>মোট ফিনিশ ফেব্রিক (কেজি)</label><input id="fTotFin" inputmode="decimal" value="${esc(b? (b.totalFinishKg||''): '')}"></div>
+      <div><label>মোট গ্রে ফেব্রিক (কেজি)</label><input id="fTotGray" inputmode="decimal" value="${esc(b? (b.totalGrayKg||''): '')}"></div>
+      <div><label>প্রসেস লস %</label><input id="fProcLoss" inputmode="decimal" value="${esc(b? (b.processLoss||''): '')}"></div>`:''}
     </div>
     <h3 style="margin-top:16px">ফেব্রিক পার্টস</h3>
     <div id="partsBox"></div>
@@ -466,22 +471,43 @@ function renderParts(){
       <button class="btn sm danger" onclick="bkParts.splice(${i},1);renderParts()">✕ সরান</button></div>
       <div class="grid2">
         <div><label>পার্টের নাম</label><input value="${esc(p.name)}" onchange="bkParts[${i}].name=this.value"></div>
-        <div><label>ফেব্রিক টাইপ</label><input value="${esc(p.fabricType)}" onchange="bkParts[${i}].fabricType=this.value"></div>
+        <div><label>ফেব্রিক টাইপ (Construction)</label><input value="${esc(p.fabricType)}" onchange="bkParts[${i}].fabricType=this.value"></div>
         <div><label>কালার</label><input value="${esc(p.colour)}" onchange="bkParts[${i}].colour=this.value"></div>
         <div><label>GSM</label><input value="${esc(p.gsm)}" onchange="bkParts[${i}].gsm=this.value"></div>
         <div><label>Dia</label><input value="${esc(p.dia)}" onchange="bkParts[${i}].dia=this.value"></div>
         <div><label>চাহিদা (কেজি)</label><input inputmode="decimal" value="${esc(p.requiredKg)}" onchange="bkParts[${i}].requiredKg=toEn(this.value)"></div>
+        ${bkIsSample?`
+        <div><label>স্টাইল বিবরণ (Style Des)</label><input value="${esc(p.styleDes)}" onchange="bkParts[${i}].styleDes=this.value"></div>
+        <div><label>ফ্যাব কালার (Fab Color)</label><input value="${esc(p.fabColor)}" onchange="bkParts[${i}].fabColor=this.value"></div>
+        <div><label>স্যাম্পল (Sample)</label><input value="${esc(p.sampleFlag)}" onchange="bkParts[${i}].sampleFlag=this.value"></div>
+        <div><label>ফিন ফ্যাব কেজি (Fin Fab Qty)</label><input inputmode="decimal" value="${esc(p.finFabQty)}" onchange="bkParts[${i}].finFabQty=toEn(this.value)"></div>
+        <div><label>প্রসেস লস % (Process Loss)</label><input inputmode="decimal" value="${esc(p.processLoss)}" onchange="bkParts[${i}].processLoss=toEn(this.value)"></div>
+        <div><label>মন্তব্য (Remarks)</label><input value="${esc(p.remarks)}" onchange="bkParts[${i}].remarks=this.value"></div>`:''}
+        ${!bkIsSample?`
+        <div><label>কম্পোজিশন (Composition)</label><input value="${esc(p.composition)}" onchange="bkParts[${i}].composition=this.value"></div>
+        <div><label>স্টিচ লেংথ (Stitch Length)</label><input inputmode="decimal" value="${esc(p.stitchLength)}" onchange="bkParts[${i}].stitchLength=toEn(this.value)"></div>
+        <div><label>ডায়া / উইডথ (Dia/Width)</label><input value="${esc(p.diaWidth)}" onchange="bkParts[${i}].diaWidth=this.value"></div>
+        <div><label>কনজাম্পশন ফিন (প্রতি ডজন)</label><input inputmode="decimal" value="${esc(p.consumptionFin)}" onchange="bkParts[${i}].consumptionFin=toEn(this.value)"></div>
+        <div><label>কনজাম্পশন গ্রে (প্রতি ডজন)</label><input inputmode="decimal" value="${esc(p.consumptionGray)}" onchange="bkParts[${i}].consumptionGray=toEn(this.value)"></div>
+        <div><label>ইয়ার্ন টাইপ (Yarn Type)</label><input value="${esc(p.yarnType)}" onchange="bkParts[${i}].yarnType=this.value"></div>
+        <div><label>ইয়ার্ন টেক্স (Yarn Tex)</label><input value="${esc(p.yarnTex)}" onchange="bkParts[${i}].yarnTex=this.value"></div>
+        <div><label>বডি উইডথ (Body Width)</label><input value="${esc(p.bodyWidth)}" onchange="bkParts[${i}].bodyWidth=this.value"></div>
+        <div><label>বডি লেংথ (Body Length)</label><input value="${esc(p.bodyLength)}" onchange="bkParts[${i}].bodyLength=this.value"></div>`:''}
       </div>
     </div>`).join('');
 }
-function addPartRow(){ bkParts.push({name:'',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''}); renderParts(); }
+function addPartRow(){ bkParts.push({name:'',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''}); renderParts(); }
 async function saveBooking(kind){
+  const totFinEl=$('fTotFin'), totGrayEl=$('fTotGray'), procLossEl=$('fProcLoss');
   const booking={ kind,
     bookingNo:$('fBkNo').value.trim(), buyer:$('fBuyer').value.trim(), style:$('fStyle').value.trim(),
     orderNo:$('fOrder').value.trim(), jobNo:$('fJob').value.trim(), fileNo:$('fFile').value.trim(),
     itemName:$('fItem').value.trim(), orderQty:Number(toEn($('fQty').value))||0,
     shipmentDate:$('fShip').value, bookingDate:$('fBkDate').value, deliveryDate:$('fDeliv').value,
     merchandiser:$('fMerch').value.trim(),
+    totalFinishKg: totFinEl? Number(toEn(totFinEl.value))||0 : 0,
+    totalGrayKg: totGrayEl? Number(toEn(totGrayEl.value))||0 : 0,
+    processLoss: procLossEl? Number(toEn(procLossEl.value))||0 : 0,
     requiredKg: bkParts.reduce((s,p)=>s+(Number(p.requiredKg)||0),0) };
   if(!booking.buyer) return toast('বায়ারের নাম লিখুন।');
   try{
@@ -1021,6 +1047,38 @@ async function extractScannedPdf(pending, entity, st){
   if(!pages.length) throw new Error('AI পড়তে পারেনি');
   return mergeAiPages(pages);
 }
+function mergePhotoSections(parts){
+  // Wide-table halves (left + right): concatenate rows in order, first
+  // non-empty header value wins (totals come from the right half).
+  const header={}; const rows=[];
+  for(const p of parts){
+    const h=(p&&p.header)||{};
+    for(const k of Object.keys(h)){ if((header[k]==null||header[k]==='') && h[k]!=null && h[k]!=='') header[k]=h[k]; }
+    for(const r of (p.rows||[])) rows.push(r);
+  }
+  const kind=(parts.find(p=>p&&p.kind)||{}).kind || null;
+  if(kind) header.kind=kind;
+  return {kind, header, rows, aiRead:true};
+}
+async function splitWideImage(dataUrl){
+  // Very wide photos (consumption tables): split into left/right halves so
+  // one vision call does not time out on ~22 columns. The attribute-name
+  // column (leftmost ~9%) is pasted onto the right half so it can be read.
+  // Returns [leftB64, rightB64] or null when the photo is not wide.
+  const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=dataUrl; });
+  if(!img.naturalWidth || !img.naturalHeight || img.naturalWidth/img.naturalHeight <= 3) return null;
+  const labelW=Math.round(img.naturalWidth*0.09), mid=Math.round(img.naturalWidth/2), H=img.naturalHeight;
+  const mk=(x0,x1,withLabel)=>{
+    const w=(withLabel?labelW:0)+(x1-x0);
+    const c=document.createElement('canvas'); c.width=w; c.height=H;
+    const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,H);
+    let dx=0;
+    if(withLabel){ ctx.drawImage(img,0,0,labelW,H,0,0,labelW,H); dx=labelW; }
+    ctx.drawImage(img,x0,0,x1-x0,H,dx,0,x1-x0,H);
+    return c.toDataURL('image/jpeg',0.92).split(',')[1];
+  };
+  return [mk(0,mid,false), mk(mid,img.naturalWidth,true)];
+}
 async function handlePickedFile(file, entity){
   const st=$('upStatus_'+entity); if(st) st.textContent='ফাইল পড়া হচ্ছে…';
   const base64=await readAsBase64(file);
@@ -1028,7 +1086,25 @@ async function handlePickedFile(file, entity){
   if(entity==='booking') bkPendingFile=pending; else if(entity==='programme') prgPendingFile=pending; else yarnPendingFile=pending;
   const isImg=file.type.startsWith('image/');
   try{
-    let r=await api(isImg? '/api/extract/photo':'/api/extract/document', {filename:file.name, mime:pending.mime, base64});
+    let r;
+    if(isImg){
+      // Wide table photo: read it in two halves (left + right) and merge,
+      // so the vision call does not time out on ~22 columns.
+      const dataUrl='data:'+(file.type||'image/jpeg')+';base64,'+base64;
+      const halves=await splitWideImage(dataUrl).catch(()=>null);
+      if(halves){
+        if(st) st.textContent='চওড়া টেবিল — দুই ভাগে পড়া হচ্ছে…';
+        const [l,rr]=await Promise.all([
+          api('/api/extract/photo',{filename:file.name,mime:'image/jpeg',base64:halves[0],kindHint:entity,section:'left'}),
+          api('/api/extract/photo',{filename:file.name,mime:'image/jpeg',base64:halves[1],kindHint:entity,section:'right'}),
+        ]);
+        r=mergePhotoSections([l,rr]);
+      } else {
+        r=await api('/api/extract/photo',{filename:file.name,mime:pending.mime,base64,kindHint:entity});
+      }
+    } else {
+      r=await api('/api/extract/document',{filename:file.name,mime:pending.mime,base64});
+    }
     if(r.noText){
       // Scanned PDF (no text layer): render pages as images and read with AI.
       if(!isImg && /\.pdf$/i.test(file.name)){
@@ -1061,14 +1137,22 @@ function applyExtracted(r, entity){
       if(detected!==cur){ const keepFile=bkPendingFile; bkTab=detected; bookingForm(bkEditId, detected); bkPendingFile=keepFile; }
     }
     set('fBkNo',head.bookingNo); set('fBuyer',head.buyer); set('fStyle',head.style); set('fOrder',head.orderNo);
-    set('fJob',head.jobNo); set('fFile',head.fileNo); set('fItem',head.itemName); set('fQty',head.orderQty);
+    set('fJob',head.jobNo); set('fFile',head.fileNo); set('fItem',head.itemName); set('fQty',head.orderQtyPcs??head.orderQty);
     set('fShip',parseDateBn(head.shipmentDate)); set('fBkDate',parseDateBn(head.bookingDate)); set('fDeliv',parseDateBn(head.deliveryDate));
     set('fMerch',head.merchandiser);
-    if(r.rows && r.rows.length){ bkParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric_type||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:(row.requiredKg??row.required_kg??row.qty??'') })); renderParts(); }
+    // Sample vs Bulk stay separate: the marked Sample fields go ONLY to the
+    // Sample form, the Bulk consumption fields ONLY to the Production form.
+    const isSampleForm = detected ? detected==='sample' : bkIsSample;
+    if(isSampleForm){
+      if(r.rows && r.rows.length){ bkParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric_type||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:(row.requiredKg||row.required_kg||row.qty||''),styleDes:row.styleDes||row.style_des||'',fabColor:row.fabColor||row.fab_color||'',remarks:row.remarks||'',sampleFlag:row.sampleFlag||row.sample_flag||row.sample||'',finFabQty:(row.finFabQty||row.fin_fab_qty||''),processLoss:(row.processLoss||row.process_loss||'') })); renderParts(); }
+    } else {
+      set('fTotFin',head.totalFinishKg); set('fTotGray',head.totalGrayKg); set('fProcLoss',head.processLoss);
+      if(r.rows && r.rows.length){ bkParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric_type||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:(row.requiredKg||row.required_kg||row.qty||''),composition:row.composition||'',stitchLength:(row.stitchLength||row.stitch_length||''),diaWidth:row.diaWidth||row.dia_width||'',consumptionFin:(row.consumptionFin||row.consumption_fin||''),consumptionGray:(row.consumptionGray||row.consumption_gray||''),yarnType:row.yarnType||row.yarn_type||'',yarnTex:row.yarnTex||row.yarn_tex||'',bodyWidth:row.bodyWidth||row.body_width||'',bodyLength:row.bodyLength||row.body_length||'' })); renderParts(); }
+    }
     return detected;
   } else if(entity==='programme'){
     Object.keys(head).forEach(k=>set('pf_'+k, /Date$/.test(k)? parseDateBn(head[k]) : head[k]));
-    if(r.rows && r.rows.length){ prgMode='standalone'; prgParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric_type||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:(row.requiredKg??row.required_kg??row.qty??'') })); renderPrgParts(); }
+    if(r.rows && r.rows.length){ prgMode='standalone'; prgParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric_type||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:(row.requiredKg||row.required_kg||row.qty||'') })); renderPrgParts(); }
   } else if(entity==='yarn'){
     Object.keys(head).forEach(k=>set('yf_'+k, k==='date'? parseDateBn(head[k]) : head[k]));
     if(r.rows && r.rows.length){ openPaste('yarn'); $('pasteText').value=''; pasteRows=r.rows.map(row=>{ const o={_error:''}; Object.keys(row).forEach(k=>o[k]=row[k]); return o; }); renderPasteGrid(); }
