@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#58701a">
 <link rel="icon" href="icon-192.png">
 <script src="config.js"></script>
+<!-- PDF.js: only used to render scanned (no-text) PDF pages as images for AI reading -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
 :root{--lime:#58701a;--lime-d:#58701a;--lime-dd:#465a14;--ink:#2b3510;--mut:#64748b;--line:#e2e8f0;--bg:#f4f6ea;--card:#fff;--amber:#d97706;--red:#d6272c;--blue:#2563eb}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -115,18 +117,19 @@ th{background:#f4f6ea;font-weight:700}
       <p class="muted small" style="margin-top:6px">বাংলা সংখ্যা (০–৯) লিখলেও চলবে — আপনা-আপনি ইংরেজি সংখ্যায় বদলে যাবে।</p>
       <button class="btn" style="width:100%;margin-top:14px" type="submit">লগইন করুন</button>
     </form>
-    <!-- first account setup -->
+    <!-- first account setup (English only — the rest of the app stays in Bangla) -->
     <form id="setupForm" class="hidden">
-      <p class="note">এখনো কোনো অ্যাকাউন্ট নেই। প্রথম অ্যাকাউন্টটি তৈরি করুন — এটাই হবে প্রথম অ্যাডমিন (Sample Supervisor)। একবার তৈরি হলে এই ফর্ম আর দেখাবে না।</p>
-      <label>নাম</label>
-      <input id="setupName" autocomplete="off" placeholder="আপনার নাম">
-      <label>পদবি (Role)</label>
+      <p class="note">No account exists yet. Create the first account — this will be the first admin (Sample Supervisor). Once created, this form will not show again.</p>
+      <label>Name</label>
+      <input id="setupName" autocomplete="off" placeholder="Your name">
+      <label>Role</label>
       <select id="setupRole"></select>
-      <label>পিন (৪–৬ সংখ্যা)</label>
-      <input id="setupPin" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="৪–৬ সংখ্যার পিন">
-      <label>পিন আবার লিখুন</label>
-      <input id="setupPin2" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="পিন নিশ্চিত করুন">
-      <button class="btn" style="width:100%;margin-top:14px" type="submit">প্রথম অ্যাকাউন্ট তৈরি করুন</button>
+      <label>PIN (4–6 digits)</label>
+      <input id="setupPin" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="4–6 digit PIN">
+      <label>Confirm PIN</label>
+      <input id="setupPin2" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="Confirm PIN">
+      <p class="muted small" style="margin-top:6px">Bengali digits (০–৯) also work — they convert to English automatically.</p>
+      <button class="btn" style="width:100%;margin-top:14px" type="submit">Create First Account</button>
     </form>
   </div>
 </div>
@@ -230,12 +233,12 @@ $('setupForm').addEventListener('submit', async e=>{
   e.preventDefault();
   const name=$('setupName').value.trim(), role=$('setupRole').value;
   const pin=toEn($('setupPin').value.trim()), pin2=toEn($('setupPin2').value.trim());
-  if(!name) return showErr('loginErr','নাম লিখুন।');
-  if(pin.length<4||pin.length>6||!/^\d+$/.test(pin)) return showErr('loginErr','পিন ৪–৬ সংখ্যার হতে হবে।');
-  if(pin!==pin2) return showErr('loginErr','দুই পিন মিলছে না।');
+  if(!name) return showErr('loginErr','Please enter a name.');
+  if(pin.length<4||pin.length>6||!/^\d+$/.test(pin)) return showErr('loginErr','PIN must be 4–6 digits.');
+  if(pin!==pin2) return showErr('loginErr','The two PINs do not match.');
   try{ const r=await api('/api/setup-first',{name,role,pin});
     state.token=r.token; localStorage.setItem('knit_token',r.token); state.me=r.me||r.user||{name,role};
-    showOk('loginOk','অ্যাকাউন্ট তৈরি হয়েছে।'); enterApp();
+    showOk('loginOk','Account created.'); enterApp();
   }catch(err){ showErr('loginErr', err.message); }
 });
 function enterApp(){
@@ -975,6 +978,49 @@ function readAsBase64(file){
   return new Promise((res,rej)=>{ const r=new FileReader();
     r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(file); });
 }
+/* ===== AI reading for scanned PDFs (no text layer) ===== */
+if(window.pdfjsLib){ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }catch{} }
+function b64ToBytes(b64){
+  const bin=atob(b64); const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+function mergeAiPages(pages){
+  // Header: first non-empty value per key across pages (page 1 usually has
+  // the booking number); rows: concatenated, de-duplicated.
+  const header={}; const seen=new Set(); const rows=[];
+  for(const p of pages){
+    const h=p.header||{};
+    for(const k of Object.keys(h)){ if((header[k]==null||header[k]==='') && h[k]!=null && h[k]!=='') header[k]=h[k]; }
+    for(const r of (p.rows||[])){
+      const key=[r.part||r.name||'', r.colour||r.color||'', r.gsm||'', r.required_kg||r.demandKg||'', r.sl||''].join('|');
+      if(seen.has(key)) continue; seen.add(key); rows.push(r);
+    }
+  }
+  const kind=(pages.find(p=>p.kind)||{}).kind || null;
+  return {kind, header, rows, aiRead:true};
+}
+async function extractScannedPdf(pending, entity, st){
+  if(!window.pdfjsLib) throw new Error('PDF পড়ার লাইব্রেরি লোড হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন।');
+  const pdf=await window.pdfjsLib.getDocument({data:b64ToBytes(pending.base64)}).promise;
+  const n=Math.min(pdf.numPages, 6);
+  const pages=[];
+  for(let i=1;i<=n;i++){
+    if(st) st.textContent='AI দিয়ে PDF পড়া হচ্ছে… (পৃষ্ঠা '+i+'/'+n+')';
+    const page=await pdf.getPage(i);
+    const viewport=page.getViewport({scale:2.0});
+    const canvas=document.createElement('canvas');
+    canvas.width=viewport.width; canvas.height=viewport.height;
+    await page.render({canvasContext:canvas.getContext('2d'), viewport}).promise;
+    const base64=canvas.toDataURL('image/jpeg',0.85).split(',')[1];
+    try{
+      const r=await api('/api/extract/photo',{filename:pending.filename, mime:'image/jpeg', base64, kindHint:entity});
+      if(r && (r.header || (r.rows && r.rows.length))) pages.push(r);
+    }catch(e){ /* this page failed — the others may still read */ }
+  }
+  if(!pages.length) throw new Error('AI পড়তে পারেনি');
+  return mergeAiPages(pages);
+}
 async function handlePickedFile(file, entity){
   const st=$('upStatus_'+entity); if(st) st.textContent='ফাইল পড়া হচ্ছে…';
   const base64=await readAsBase64(file);
@@ -982,14 +1028,24 @@ async function handlePickedFile(file, entity){
   if(entity==='booking') bkPendingFile=pending; else if(entity==='programme') prgPendingFile=pending; else yarnPendingFile=pending;
   const isImg=file.type.startsWith('image/');
   try{
-    const r=await api(isImg? '/api/extract/photo':'/api/extract/document', {filename:file.name, mime:pending.mime, base64});
-    if(r.noText){ if(st) st.innerHTML='<span class="danger-text">এই ফাইলের লেখা পড়া যায়নি, ছবি তুলে দিন।</span> ফাইলটি এন্ট্রির সাথে সংরক্ষণ করা হবে।'; return; }
+    let r=await api(isImg? '/api/extract/photo':'/api/extract/document', {filename:file.name, mime:pending.mime, base64});
+    if(r.noText){
+      // Scanned PDF (no text layer): render pages as images and read with AI.
+      if(!isImg && /\.pdf$/i.test(file.name)){
+        try{ r=await extractScannedPdf(pending, entity, st); }
+        catch(e){ if(st) st.innerHTML='<span class="danger-text">এই PDF স্ক্যান করা ছবি — AI দিয়ে পড়া যায়নি, ছবি তুলে দিন।</span> ফাইলটি এন্ট্রির সাথে সংরক্ষণ করা হবে।'; return; }
+      } else {
+        if(st) st.innerHTML='<span class="danger-text">এই ফাইলের লেখা পড়া যায়নি, ছবি তুলে দিন।</span> ফাইলটি এন্ট্রির সাথে সংরক্ষণ করা হবে।'; return;
+      }
+    }
     const detected=applyExtracted(r, entity);
     const st2=$('upStatus_'+entity)||st;
     if(st2){
       if(entity==='booking' && detected==='sample') st2.innerHTML='<b>✅ Sample Booking ধরা হয়েছে</b> — Sample ট্যাবে বসানো হয়েছে, যাচাই করে নিন।';
       else if(entity==='booking' && detected==='production') st2.innerHTML='<b>✅ Bulk (Production) Booking ধরা হয়েছে</b> — Production ট্যাবে বসানো হয়েছে, যাচাই করে নিন।';
       else st2.textContent='লেখা পড়া হয়েছে — ফর্মে বসানো হয়েছে, যাচাই করে নিন।';
+      if(r.aiRead) st2.innerHTML+=' <span class="muted">(AI দিয়ে পড়া হয়েছে — সংখ্যাগুলো মিলিয়ে নিন।)</span>';
+      if(r.gridRead) st2.innerHTML+=' <span class="muted">টেবিলের পার্টস ঠিক মতো পড়া হয়েছে।</span>';
       if(entity==='booking' && !(r.rows && r.rows.length)) st2.innerHTML+=' <span class="muted">পার্টস পড়া যায়নি, হাতে যোগ করে নিন।</span>';
     }
   }catch(e){ if(st) st.textContent='লেখা পড়া যায়নি: '+e.message+' — ফাইলটি তবুও এন্ট্রির সাথে সংরক্ষণ করা হবে।'; }
