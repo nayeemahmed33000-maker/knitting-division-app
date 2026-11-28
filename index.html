@@ -404,6 +404,7 @@ async function bookingDetail(id){
     <div id="attList">${renderAtts(atts.attachments||atts.items||[], 'booking', id)}</div>
     <div class="row" style="margin-top:10px">
       <button class="btn sm" ${isGM()?'disabled':''} onclick="bookingForm('${b.id}')">✏️ এডিট করুন</button>
+      <button class="btn sm danger" ${isGM()?'disabled':''} onclick="deleteBooking('${b.id}','${esc(b.bookingNo||'')}')">🗑️ মুছুন</button>
       <button class="btn sm ghost" onclick="closeModal()">বন্ধ করুন</button>
     </div>`);
 }
@@ -414,14 +415,18 @@ async function logBookingProduction(bookingId){
   try{ await api('/api/bookings/log-production',{bookingId, fabricItemId: part||undefined, kg, logDate: date});
     toast('প্রোডাকশন লগ হয়েছে।',1); closeModal(); renderBooking(); }catch(e){ toast(e.message); }
 }
+async function deleteBooking(id, label){
+  if(!confirm('“'+label+'” বুকিংটি মুছে ফেলবেন? এর সব ফেব্রিক পার্ট, প্রোডাকশন লগ আর ফাইলও মুছে যাবে।')) return;
+  try{ await api('/api/bookings/delete',{id}); toast('বুকিং মোছা হয়েছে।',1); closeModal(); renderBooking(); }catch(e){ toast(e.message); }
+}
 /* ---- booking create/edit form ---- */
 let bkParts=[], bkPendingFile=null, bkEditId=null;
-function bookingForm(editId){
+function bookingForm(editId, forceKind){
   bkEditId=editId||null; bkPendingFile=null;
   const b=editId? state.bookings.find(x=>x.id===editId):null;
   bkParts= b? (b.items||b.fabricParts||[]).map(it=>({name:it.name||it.part||'',fabricType:it.fabricType||it.fabric||'',colour:it.colour||it.color||'',gsm:it.gsm||'',dia:it.dia||'',requiredKg:it.requiredKg||''}))
              : JSON.parse(JSON.stringify(DEFAULT_PARTS));
-  const isSample = b? (b.kind==='sample') : (bkTab==='sample');
+  const isSample = forceKind ? (forceKind==='sample') : (b? (b.kind==='sample') : (bkTab==='sample'));
   openModal(`
     <h2>${b?'বুকিং এডিট করুন':'নতুন বুকিং'}</h2>
     ${gmNote()}
@@ -979,18 +984,32 @@ async function handlePickedFile(file, entity){
   try{
     const r=await api(isImg? '/api/extract/photo':'/api/extract/document', {filename:file.name, mime:pending.mime, base64});
     if(r.noText){ if(st) st.innerHTML='<span class="danger-text">এই ফাইলের লেখা পড়া যায়নি, ছবি তুলে দিন।</span> ফাইলটি এন্ট্রির সাথে সংরক্ষণ করা হবে।'; return; }
-    if(st) st.textContent='লেখা পড়া হয়েছে — ফর্মে বসানো হয়েছে, যাচাই করে নিন।';
-    applyExtracted(r, entity);
+    const detected=applyExtracted(r, entity);
+    const st2=$('upStatus_'+entity)||st;
+    if(st2){
+      if(entity==='booking' && detected==='sample') st2.innerHTML='<b>✅ Sample Booking ধরা হয়েছে</b> — Sample ট্যাবে বসানো হয়েছে, যাচাই করে নিন।';
+      else if(entity==='booking' && detected==='production') st2.innerHTML='<b>✅ Bulk (Production) Booking ধরা হয়েছে</b> — Production ট্যাবে বসানো হয়েছে, যাচাই করে নিন।';
+      else st2.textContent='লেখা পড়া হয়েছে — ফর্মে বসানো হয়েছে, যাচাই করে নিন।';
+      if(entity==='booking' && !(r.rows && r.rows.length)) st2.innerHTML+=' <span class="muted">পার্টস পড়া যায়নি, হাতে যোগ করে নিন।</span>';
+    }
   }catch(e){ if(st) st.textContent='লেখা পড়া যায়নি: '+e.message+' — ফাইলটি তবুও এন্ট্রির সাথে সংরক্ষণ করা হবে।'; }
 }
 function applyExtracted(r, entity){
   const head=r.header||{}; const set=(id,v)=>{ const el=$(id); if(el && v!=null && v!=='') el.value=v; };
   if(entity==='booking'){
+    // Auto-detect: the extracted kind decides the tab — a Sample sheet must
+    // land on the Sample tab even if Production is open, and vice versa.
+    const detected = head.kind==='sample' ? 'sample' : (head.kind==='production' ? 'production' : null);
+    if(detected){
+      const cur = bkEditId ? (((state.bookings.find(x=>x.id===bkEditId)||{}).kind)||bkTab) : bkTab;
+      if(detected!==cur){ const keepFile=bkPendingFile; bkTab=detected; bookingForm(bkEditId, detected); bkPendingFile=keepFile; }
+    }
     set('fBkNo',head.bookingNo); set('fBuyer',head.buyer); set('fStyle',head.style); set('fOrder',head.orderNo);
     set('fJob',head.jobNo); set('fFile',head.fileNo); set('fItem',head.itemName); set('fQty',head.orderQty);
     set('fShip',parseDateBn(head.shipmentDate)); set('fBkDate',parseDateBn(head.bookingDate)); set('fDeliv',parseDateBn(head.deliveryDate));
     set('fMerch',head.merchandiser);
     if(r.rows && r.rows.length){ bkParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:row.requiredKg||row.qty||''})); renderParts(); }
+    return detected;
   } else if(entity==='programme'){
     Object.keys(head).forEach(k=>set('pf_'+k, /Date$/.test(k)? parseDateBn(head[k]) : head[k]));
     if(r.rows && r.rows.length){ prgMode='standalone'; prgParts=r.rows.map(row=>({name:row.name||'',fabricType:row.fabricType||'',colour:row.colour||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:row.requiredKg||''})); renderPrgParts(); }
