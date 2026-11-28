@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Knitting Division — Chaity Composite</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#65a30d">
+<link rel="icon" href="icon-192.png">
+<script src="config.js"></script>
+<style>
+:root{--lime:#84cc16;--lime-d:#65a30d;--lime-dd:#4d7c0f;--ink:#1a2e05;--mut:#64748b;--line:#e2e8f0;--bg:#f7fee7;--card:#fff;--amber:#d97706;--red:#dc2626;--blue:#2563eb}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:15px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--lime);border-color:var(--lime-d)}
+label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px;color:#334155}
+.btn{background:var(--lime-d);color:#fff;border:none;padding:11px 18px;border-radius:10px;font-weight:700;font-size:15px}
+.btn:hover{background:var(--lime-dd)}
+.btn.ghost{background:#fff;color:var(--lime-dd);border:1.5px solid var(--lime-d)}
+.btn.warn{background:#fef3c7;color:#92400e;border:1.5px solid #f59e0b}
+.btn.danger{background:#fee2e2;color:#991b1b;border:1.5px solid #fca5a5}
+.btn.sm{padding:6px 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+.muted{color:var(--mut);font-size:13px}
+.small{font-size:12px}
+h2{font-size:20px;margin-bottom:4px}
+h3{font-size:16px;margin-bottom:8px}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700}
+.b-green{background:#dcfce7;color:#166534}.b-amber{background:#fef3c7;color:#92400e}.b-red{background:#fee2e2;color:#991b1b}.b-grey{background:#f1f5f9;color:#475569}.b-blue{background:#dbeafe;color:#1e40af}
+.progress{height:9px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin:6px 0}
+.progress>div{height:100%;background:var(--lime);border-radius:6px}
+/* ---- login ---- */
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#ecfccb,#f7fee7 55%,#fff)}
+.login-box{background:#fff;border-radius:20px;padding:28px 24px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(101,163,13,.18);border-top:6px solid var(--lime)}
+.login-box .logo{width:64px;height:64px;background:var(--lime-d);color:#fff;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;margin-bottom:12px}
+.login-box h1{font-size:22px}.login-box p{color:var(--mut);font-size:14px;margin:4px 0 16px}
+.err{background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px;display:none}
+.ok{background:#dcfce7;color:#166534;padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px;display:none}
+/* ---- shell ---- */
+#app{display:none}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:250px;background:#1a2e05;color:#ecfccb;padding:18px 12px;z-index:50;overflow-y:auto;transition:transform .25s}
+.sidebar .brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:12px}
+.sidebar .brand .mk{width:42px;height:42px;background:var(--lime);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#1a2e05}
+.sidebar .brand b{color:#fff;font-size:16px;display:block;line-height:1.2}
+.sidebar .brand span{font-size:11px;color:#bef264}
+.nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;color:#d9f99d;padding:11px 12px;border-radius:10px;font-size:15px;font-weight:600;margin-bottom:2px}
+.nav-item:hover{background:rgba(255,255,255,.08)}
+.nav-item.active{background:var(--lime);color:#1a2e05}
+.nav-item .cnt{margin-left:auto;background:#f59e0b;color:#fff;font-size:11px;padding:1px 8px;border-radius:12px;font-weight:800}
+.nav-item.active .cnt{background:#1a2e05;color:#fde68a}
+.side-user{margin-top:18px;border-top:1px solid rgba(255,255,255,.15);padding:14px 8px 4px;font-size:13px}
+.side-user b{color:#fff;display:block;font-size:14px}
+.main{margin-left:250px;min-height:100vh}
+.topbar{position:sticky;top:0;z-index:40;background:#fff;border-bottom:1px solid var(--line);padding:12px 18px;display:flex;align-items:center;gap:12px}
+.topbar h1{font-size:19px}
+.burger{display:none;background:none;border:none;font-size:24px;color:var(--lime-dd);padding:4px 8px}
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:45}
+.content{padding:18px;max-width:1020px;margin:0 auto}
+@media(max-width:820px){
+  .sidebar{transform:translateX(-105%)}
+  .sidebar.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.4)}
+  .overlay.show{display:block}
+  .main{margin-left:0}
+  .burger{display:block}
+  .content{padding:14px 12px}
+}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat .n{font-size:26px;font-weight:900;color:var(--lime-dd);line-height:1.1}
+.stat .l{font-size:13px;color:var(--mut);font-weight:600}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:8px 16px;border-radius:20px;border:1.5px solid var(--lime-d);background:#fff;color:var(--lime-dd);font-weight:700}
+.tab.active{background:var(--lime-d);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:#f7fee7;font-weight:700}
+.paste-grid{overflow-x:auto;max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:10px}
+.paste-grid td input{border:none;padding:4px 6px;font-size:13px;width:100%;min-width:90px}
+.paste-grid td.err-cell{background:#fee2e2}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;display:none;align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto}
+.modal.open{display:flex}
+.modal .box{background:#fff;border-radius:16px;padding:20px;max-width:760px;width:100%;margin:auto}
+.upload-box{border:2px dashed var(--lime);border-radius:12px;padding:14px;text-align:center;background:#f7fee7}
+.upload-box .btn{margin:4px}
+.att-thumb{max-width:100%;border-radius:10px;margin-top:8px}
+.hidden{display:none!important}
+.note{background:#fefce8;border:1px solid #fde68a;color:#854d0e;padding:10px 12px;border-radius:10px;font-size:13px;margin:10px 0}
+.danger-text{color:var(--red);font-weight:700}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-size:14px}
+.kv b{color:#475569;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN / FIRST SETUP ============ -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="logo">K</div>
+    <h1>নিটিং ডিভিশন</h1>
+    <p>চৈতী কম্পোজিট লিমিটেড — নারায়ণগঞ্জ</p>
+    <div class="err" id="loginErr"></div>
+    <div class="ok" id="loginOk"></div>
+    <!-- login form -->
+    <form id="loginForm">
+      <label>আপনার নাম</label>
+      <input id="loginName" autocomplete="off" placeholder="যেমন: নাঈম আহমেদ">
+      <label>পিন (৪–৬ সংখ্যা)</label>
+      <input id="loginPin" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="পিন লিখুন">
+      <p class="muted small" style="margin-top:6px">বাংলা সংখ্যা (০–৯) লিখলেও চলবে — আপনা-আপনি ইংরেজি সংখ্যায় বদলে যাবে।</p>
+      <button class="btn" style="width:100%;margin-top:14px" type="submit">লগইন করুন</button>
+    </form>
+    <!-- first account setup -->
+    <form id="setupForm" class="hidden">
+      <p class="note">এখনো কোনো অ্যাকাউন্ট নেই। প্রথম অ্যাকাউন্টটি তৈরি করুন — এটাই হবে প্রথম অ্যাডমিন (Sample Supervisor)। একবার তৈরি হলে এই ফর্ম আর দেখাবে না।</p>
+      <label>নাম</label>
+      <input id="setupName" autocomplete="off" placeholder="আপনার নাম">
+      <label>পদবি (Role)</label>
+      <select id="setupRole"></select>
+      <label>পিন (৪–৬ সংখ্যা)</label>
+      <input id="setupPin" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="৪–৬ সংখ্যার পিন">
+      <label>পিন আবার লিখুন</label>
+      <input id="setupPin2" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="পিন নিশ্চিত করুন">
+      <button class="btn" style="width:100%;margin-top:14px" type="submit">প্রথম অ্যাকাউন্ট তৈরি করুন</button>
+    </form>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div id="app">
+  <div class="overlay" id="overlay" onclick="closeDrawer()"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="mk">K</div><div><b>নিটিং ডিভিশন</b><span>চৈতী কম্পোজিট লি.</span></div></div>
+    <button class="nav-item" data-page="dashboard" onclick="go('dashboard')">🏠 ড্যাশবোর্ড</button>
+    <button class="nav-item" data-page="booking" onclick="go('booking')">📋 বুকিং</button>
+    <button class="nav-item" data-page="programme" onclick="go('programme')">🧶 প্রোগ্রাম <span class="cnt hidden" id="progBadge"></span></button>
+    <button class="nav-item" data-page="yarn" onclick="go('yarn')">🧵 ইয়ার্ন ডিমান্ড <span class="cnt hidden" id="yarnBadge"></span></button>
+    <button class="nav-item hidden" data-page="team" id="teamNav" onclick="go('team')">👥 টিম</button>
+    <div class="side-user">
+      <b id="sideUserName">—</b>
+      <span id="sideUserRole">—</span>
+      <button class="btn ghost sm" style="margin-top:10px" onclick="logout()">সাইন আউট</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <button class="burger" onclick="openDrawer()">☰</button>
+      <h1 id="pageTitle">ড্যাশবোর্ড</h1>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="modal" id="pasteModal"><div class="box" id="pasteBox"></div></div>
+<input type="file" id="filePick" class="hidden">
+<script>
+/* ===== Knitting Division App — vanilla JS, no build step ===== */
+const API = (window.KNITTING_API || '').replace(/\/$/, '');
+const BN = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+const toEn = s => String(s==null?'':s).replace(/[০-৯]/g, d=>BN[d]);
+const toBn = s => String(s==null?'':s).replace(/[0-9]/g, d=>'০১২৩৪৫৬৭৮৯'[+d]);
+const fmtKg = n => (Number(n)||0).toLocaleString('en-US',{maximumFractionDigits:2});
+const fmtT = kg => fmtKg((Number(kg)||0)/1000);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayISO = () => new Date().toISOString().slice(0,10);
+const ROLES = {gm:'GM',manager:'Manager',assistant_manager:'Assistant Manager',production_officer:'Production Officer',programmer:'Programmer',line_supervisor:'Line Supervisor',floor_line:'Floor Line',sample_executive:'Sample Executive',sample_supervisor:'Sample Supervisor',sample_man:'Sample Man',yarn_demander:'Yarn Demander',merchandiser:'Merchandiser',operator:'Operator',helper:'Helper',other:'Other'};
+const roleBn = r => ROLES[r] || r || '—';
+const isGM = () => state.me && state.me.role === 'gm';
+const isSS = () => state.me && state.me.role === 'sample_supervisor';
+let state = { me:null, token:localStorage.getItem('knit_token')||'', page:'dashboard', dash:null, bookings:[], programmes:[], yarn:[], team:[], machines:[], pinReg:[], feed:[] };
+const $ = id => document.getElementById(id);
+const showErr = (el,msg)=>{ const e=$(el); e.textContent=msg; e.style.display='block'; setTimeout(()=>e.style.display='none',6000); };
+const showOk = (el,msg)=>{ const e=$(el); e.textContent=msg; e.style.display='block'; setTimeout(()=>e.style.display='none',5000); };
+
+/* Bengali digits -> English as typed (PIN + numeric fields) */
+document.addEventListener('input', e=>{
+  const t=e.target;
+  if(t.classList && t.classList.contains('pin-input')){ const p=t.selectionStart; t.value=toEn(t.value).replace(/[^0-9]/g,''); try{t.setSelectionRange(p,p);}catch{} }
+});
+
+/* ===== one API helper: every call POSTs JSON {token,...} ===== */
+async function api(path, body){
+  const res = await fetch(API + path, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(Object.assign({token: state.token}, body||{}))});
+  let data=null; try{ data=await res.json(); }catch{ throw new Error('সার্ভারের উত্তর পড়া যায়নি'); }
+  if(!res.ok || data.error) throw new Error(data.error || data.message || ('সার্ভার ত্রুটি ('+res.status+')'));
+  return data;
+}
+function toast(msg, ok){
+  const c=$('content'); const d=document.createElement('div');
+  d.className= ok?'ok':'err'; d.style.display='block'; d.textContent=msg;
+  c.prepend(d); setTimeout(()=>d.remove(), 5000); window.scrollTo(0,0);
+}
+function gmNote(){ return isGM()? '<div class="note">GM শুধু দেখতে পারে — নতুন এন্ট্রি / এডিট / লগ করা যাবে না।</div>':''; }
+function openModal(html){ $('modalBox').innerHTML=html; $('modal').classList.add('open'); }
+function closeModal(){ $('modal').classList.remove('open'); }
+$('modal').addEventListener('click', e=>{ if(e.target===$('modal')) closeModal(); });
+$('pasteModal').addEventListener('click', e=>{ if(e.target===$('pasteModal')) $('pasteModal').classList.remove('open'); });
+
+/* ===== AUTH ===== */
+async function boot(){
+  // fill role dropdowns
+  $('setupRole').innerHTML = Object.keys(ROLES).map(k=>'<option value="'+k+'">'+ROLES[k]+'</option>').join('');
+  $('setupRole').value='sample_supervisor';
+  if(state.token){
+    try{ const r=await api('/api/me'); state.me=r.me||r.user||r; enterApp(); return; }
+    catch(e){ state.token=''; localStorage.removeItem('knit_token'); }
+  }
+  // check whether any account exists (backend: /api/me without token -> setup_required)
+  try{ const r=await fetch(API+'/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(x=>x.json());
+    if(r.setup_required || r.no_accounts){ $('loginForm').classList.add('hidden'); $('setupForm').classList.remove('hidden'); }
+  }catch(e){ /* offline: show login anyway */ }
+}
+$('loginForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const name=$('loginName').value.trim(), pin=toEn($('loginPin').value.trim());
+  if(!name||!pin) return showErr('loginErr','নাম ও পিন দুটোই লিখুন।');
+  try{ const r=await api('/api/login',{name,pin});
+    state.token=r.token; localStorage.setItem('knit_token',r.token); state.me=r.me||r.user||r; enterApp();
+  }catch(err){ showErr('loginErr', err.message); }
+});
+$('setupForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const name=$('setupName').value.trim(), role=$('setupRole').value;
+  const pin=toEn($('setupPin').value.trim()), pin2=toEn($('setupPin2').value.trim());
+  if(!name) return showErr('loginErr','নাম লিখুন।');
+  if(pin.length<4||pin.length>6||!/^\d+$/.test(pin)) return showErr('loginErr','পিন ৪–৬ সংখ্যার হতে হবে।');
+  if(pin!==pin2) return showErr('loginErr','দুই পিন মিলছে না।');
+  try{ const r=await api('/api/setup-first',{name,role,pin});
+    state.token=r.token; localStorage.setItem('knit_token',r.token); state.me=r.me||r.user||{name,role};
+    showOk('loginOk','অ্যাকাউন্ট তৈরি হয়েছে।'); enterApp();
+  }catch(err){ showErr('loginErr', err.message); }
+});
+function enterApp(){
+  $('loginScreen').style.display='none'; $('app').style.display='block';
+  $('sideUserName').textContent=state.me.name||'—';
+  $('sideUserRole').textContent=roleBn(state.me.role);
+  $('teamNav').classList.toggle('hidden', !isSS());
+  go('dashboard');
+}
+async function logout(){
+  try{ await api('/api/logout'); }catch{}
+  state.token=''; state.me=null; localStorage.removeItem('knit_token');
+  location.reload();
+}
+
+/* ===== ROUTER / SHELL ===== */
+const TITLES={dashboard:'ড্যাশবোর্ড',booking:'বুকিং',programme:'প্রোগ্রাম',yarn:'ইয়ার্ন ডিমান্ড',team:'টিম'};
+function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
+function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
+function go(page){
+  if(page==='team' && !isSS()){ toast('টিম পেজ শুধু Sample Supervisor দেখতে পারে।'); return; }
+  state.page=page; closeDrawer();
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
+  $('pageTitle').textContent=TITLES[page]||'';
+  ({dashboard:renderDashboard, booking:renderBooking, programme:renderProgramme, yarn:renderYarn, team:renderTeam}[page]||renderDashboard)();
+}
+async function refreshBadges(){
+  try{ const y=await api('/api/yarn/list'); state.yarn=y.demands||y.items||y||[];
+    const open=state.yarn.filter(d=>['waiting','partial'].includes(d.status)).length;
+    const b=$('yarnBadge'); b.textContent=open? toBn(open):''; b.classList.toggle('hidden', !open);
+  }catch{}
+  try{ const p=await api('/api/programmes/list'); state.programmes=p.programmes||p.items||p||[];
+    const run=state.programmes.filter(x=>x.status==='running').length;
+    const b=$('progBadge'); b.textContent=run? toBn(run):''; b.classList.toggle('hidden', !run);
+  }catch{}
+}
+
+/* ===== DASHBOARD ===== */
+async function renderDashboard(){
+  const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+  try{
+    const d=await api('/api/dashboard'); state.dash=d;
+    const m=await api('/api/machines/list').catch(()=>({machines:[]})); state.machines=m.machines||m.items||[];
+    const b=await api('/api/bookings/list').catch(()=>({bookings:[]})); state.bookings=b.bookings||b.items||[];
+    refreshBadges();
+    const t=d.today||d; const prod=Number(t.productionKg||t.todayProductionKg||0);
+    const req=Number(t.requiredKg||0); const rate=req? Math.round(prod/req*100):0;
+    const ops=(d.activeOperators!=null?d.activeOperators:(state.team.filter(x=>x.role==='operator'&&x.active!==false).length));
+    const helps=(d.activeHelpers!=null?d.activeHelpers:(state.team.filter(x=>x.role==='helper'&&x.active!==false).length));
+    const feed=(d.feed||d.updates||[]).slice(0,12);
+    c.innerHTML = gmNote() + `
+    <div class="stat-grid">
+      <div class="stat"><div class="n">${fmtKg(prod)} কেজি</div><div class="l">আজকের নিটিং প্রোডাকশন</div><div class="muted small">রেট: ${toBn(rate)}%</div></div>
+      <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">আজকের নতুন বুকিং</div></div>
+      <div class="stat"><div class="n">${fmtT(t.yarnDemandedKg||t.yarnDemanded||0)} টন</div><div class="l">ইয়ার্ন ডিমান্ড</div></div>
+      <div class="stat"><div class="n">${fmtT(t.yarnIssuedKg||t.yarnIssued||0)} টন</div><div class="l">ইয়ার্ন ইস্যু</div></div>
+      <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">মেশিন চলছে</div></div>
+      <div class="stat"><div class="n">${toBn(ops)}</div><div class="l">অপারেটর সক্রিয়</div></div>
+      <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">হেলপার সক্রিয়</div></div>
+    </div>
+    <div class="card"><h3>🖥️ মেশিন</h3>
+      ${state.machines.length? state.machines.map(mc=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
+        <span><b>${esc(mc.machineNo||mc.no||mc.name||'')}</b> <span class="badge ${mc.status==='running'?'b-green':'b-red'}">${mc.status==='running'?'চলছে':'বন্ধ'}</span></span>
+        <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="toggleMachine('${mc.id}', '${mc.status==='running'?'stopped':'running'}')">${mc.status==='running'?'বন্ধ করুন':'চালু করুন'}</button></div>`).join('') : '<p class="muted">কোনো মেশিন যোগ করা হয়নি।</p>'}
+      <div class="row" style="margin-top:12px"><input id="newMachineNo" placeholder="মেশিন নম্বর (যেমন: M-12)" style="max-width:220px">
+      <button class="btn sm" ${isGM()?'disabled':''} onclick="addMachine()">মেশিন যোগ করুন</button></div>
+    </div>
+    <div class="card"><h3>🕒 সর্বশেষ কাজের আপডেট</h3>
+      ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">এখনো কোনো আপডেট নেই।</p>'}
+    </div>`;
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+async function addMachine(){
+  const no=$('newMachineNo').value.trim(); if(!no) return toast('মেশিন নম্বর লিখুন।');
+  try{ await api('/api/machines/add',{machineNo:no}); toast('মেশিন যোগ হয়েছে।',1); renderDashboard(); }catch(e){ toast(e.message); }
+}
+async function toggleMachine(id,status){
+  try{ await api('/api/machines/set-status',{machineId:id,status}); renderDashboard(); }catch(e){ toast(e.message); }
+}
+
+/* ===== BOOKING ===== */
+let bkTab='production', bkFilter={buyer:'', q:''};
+const DEFAULT_PARTS=[{name:'Body',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''},{name:'Neck',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''},{name:'Collar',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''},{name:'Cuff',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''}];
+async function renderBooking(){
+  const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+  try{
+    const r=await api('/api/bookings/list'); state.bookings=r.bookings||r.items||[];
+    const list=state.bookings.filter(b=>(bkTab==='production'? (b.kind||'production')!=='sample' : (b.kind||'')==='sample'));
+    const totReq=list.reduce((s,b)=>s+Number(b.requiredKg||b.totalKg||0),0);
+    const totProd=list.reduce((s,b)=>s+Number(b.producedKg||0),0);
+    const buyers=[...new Set(list.map(b=>b.buyer).filter(Boolean))];
+    c.innerHTML = gmNote() + `
+    <div class="tabs">
+      <button class="tab ${bkTab==='production'?'active':''}" onclick="bkTab='production';renderBooking()">প্রোডাকশন (বাল্ক)</button>
+      <button class="tab ${bkTab==='sample'?'active':''}" onclick="bkTab='sample';renderBooking()">স্যাম্পল</button>
+      <span style="flex:1"></span>
+      <button class="btn sm" ${isGM()?'disabled':''} onclick="bookingForm()">+ নতুন বুকিং</button>
+      <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="openPaste('booking')">📋 কপি-পেস্টে একসাথে যোগ করুন</button>
+    </div>
+    <div class="card"><div class="row">
+      <span class="badge b-blue">মোট: ${toBn(list.length)}টি</span>
+      <span class="badge b-green">প্রোডাকশন: ${fmtKg(totProd)} কেজি</span>
+      <span class="badge b-amber">চাহিদা: ${fmtKg(totReq)} কেজি</span>
+      <span class="badge b-red">বাকি: ${fmtKg(totReq-totProd)} কেজি</span>
+      <select id="bkBuyer" style="max-width:200px" onchange="bkFilter.buyer=this.value;renderBookingList()">
+        <option value="">সব বায়ার</option>${buyers.map(b=>`<option ${bkFilter.buyer===b?'selected':''}>${esc(b)}</option>`).join('')}</select>
+      <input id="bkQ" placeholder="বুকিং নম্বর / স্টাইল খুঁজুন" style="max-width:220px" value="${esc(bkFilter.q)}" oninput="bkFilter.q=this.value;renderBookingList()">
+    </div></div>
+    <div id="bkList"></div>`;
+    renderBookingList();
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+function renderBookingList(){
+  const el=$('bkList'); if(!el) return;
+  let list=state.bookings.filter(b=>(bkTab==='production'? (b.kind||'production')!=='sample' : (b.kind||'')==='sample'));
+  if(bkFilter.buyer) list=list.filter(b=>b.buyer===bkFilter.buyer);
+  if(bkFilter.q){ const q=bkFilter.q.toLowerCase(); list=list.filter(b=>String(b.bookingNo||b.number||'').toLowerCase().includes(q)||String(b.style||'').toLowerCase().includes(q)); }
+  // group by buyer with totals
+  const groups={}; list.forEach(b=>{ (groups[b.buyer||'—'] = groups[b.buyer||'—']||[]).push(b); });
+  el.innerHTML = list.length? Object.keys(groups).sort().map(buyer=>{
+    const g=groups[buyer], gReq=g.reduce((s,b)=>s+Number(b.requiredKg||0),0), gProd=g.reduce((s,b)=>s+Number(b.producedKg||0),0);
+    return `<h3 style="margin:14px 2px 8px">${esc(buyer)} <span class="muted small">— ${toBn(g.length)}টি · ${fmtKg(gProd)}/${fmtKg(gReq)} কেজি</span></h3>` +
+    g.map(b=>{
+      const req=Number(b.requiredKg||b.totalKg||0), prod=Number(b.producedKg||0), pct=req?Math.min(100,Math.round(prod/req*100)):0;
+      const overdue=b.deliveryDate && b.deliveryDate<todayISO() && prod<req;
+      return `<div class="card" onclick="bookingDetail('${b.id}')" style="cursor:pointer">
+        <div class="row" style="justify-content:space-between"><b>${esc(b.bookingNo||b.number||'')}</b>
+        <span class="badge ${b.status==='completed'?'b-green':b.status==='running'?'b-blue':'b-grey'}">${esc(b.status||'নতুন')}</span></div>
+        <div class="muted">${esc(b.style||'')} · অর্ডার: ${esc(b.orderNo||'—')} · জব: ${esc(b.jobNo||'—')} · ফাইল: ${esc(b.fileNo||'—')}</div>
+        <div class="progress"><div style="width:${pct}%"></div></div>
+        <div class="row small"><span>উৎপাদন: <b>${fmtKg(prod)}</b> / ${fmtKg(req)} কেজি</span><span>বাকি: <b>${fmtKg(req-prod)}</b> কেজি</span>
+        ${b.deliveryDate? `<span class="${overdue?'danger-text':''}">ডেলিভারি: ${esc(b.deliveryDate)} ${overdue?'⚠ তারিখ পার হয়ে গেছে':''}</span>`:''}</div>
+      </div>`;
+    }).join('');
+  }).join('') : '<div class="card"><p class="muted">কোনো বুকিং নেই।</p></div>';
+}
+async function bookingDetail(id){
+  const b=state.bookings.find(x=>x.id===id); if(!b) return;
+  const items=b.items||b.fabricParts||[];
+  const atts=await api('/api/attachments/list',{entityType:'booking',entityId:id}).catch(()=>({attachments:[]}));
+  const req=Number(b.requiredKg||0), prod=Number(b.producedKg||0);
+  openModal(`
+    <h2>${esc(b.bookingNo||'')}</h2>
+    <p class="muted">${esc(b.buyer||'')} · ${esc(b.style||'')} · অর্ডার ${esc(b.orderNo||'—')} · জব ${esc(b.jobNo||'—')} · ফাইল ${esc(b.fileNo||'—')}</p>
+    <div class="kv" style="margin:10px 0">
+      <b>আইটেম</b><span>${esc(b.itemName||'—')}</span><b>অর্ডার পরিমাণ</b><span>${toBn(b.orderQty||'—')} পিস</span>
+      <b>শিপমেন্ট</b><span>${esc(b.shipmentDate||'—')}</span><b>বুকিং তারিখ</b><span>${esc(b.bookingDate||'—')}</span>
+      <b>ডেলিভারি</b><span>${esc(b.deliveryDate||'—')}</span><b>মার্চেন্ডাইজার</b><span>${esc(b.merchandiser||'—')}</span>
+      <b>স্ট্যাটাস</b><span>${esc(b.status||'—')}</span>
+    </div>
+    <h3>ফেব্রিক পার্টস</h3>
+    ${items.length? `<table><tr><th>পার্ট</th><th>ফেব্রিক</th><th>কালার</th><th>GSM</th><th>Dia</th><th>চাহিদা কেজি</th><th>উৎপাদন</th></tr>
+      ${items.map(it=>`<tr><td>${esc(it.name||it.part||'')}</td><td>${esc(it.fabricType||it.fabric||'')}</td><td>${esc(it.colour||it.color||'')}</td><td>${esc(it.gsm||'')}</td><td>${esc(it.dia||'')}</td><td>${fmtKg(it.requiredKg)}</td><td>${fmtKg(it.producedKg||0)}</td></tr>`).join('')}</table>`
+      : `<p class="muted">পার্ট নেই।</p>`}
+    <div class="progress" style="margin-top:10px"><div style="width:${req?Math.min(100,prod/req*100):0}%"></div></div>
+    <p class="small">মোট উৎপাদন ${fmtKg(prod)} / ${fmtKg(req)} কেজি · বাকি ${fmtKg(req-prod)} কেজি</p>
+    ${isGM()? gmNote() : `
+    <h3 style="margin-top:14px">প্রোডাকশন লগ করুন</h3>
+    <div class="grid2">
+      <div><label>ফেব্রিক পার্ট</label><select id="logPart">${items.map((it,i)=>`<option value="${it.id||i}">${esc(it.name||it.part||('পার্ট '+(i+1)))}</option>`).join('')||'<option value="">—</option>'}</select></div>
+      <div><label>পরিমাণ (কেজি)</label><input id="logKg" inputmode="decimal" placeholder="যেমন: ১২৫"></div>
+      <div><label>তারিখ</label><input id="logDate" type="date" value="${todayISO()}"></div>
+    </div>
+    <button class="btn" style="margin-top:10px" onclick="logBookingProduction('${b.id}')">প্রোডাকশন যোগ করুন</button>`}
+    <h3 style="margin-top:16px">অ্যাটাচমেন্ট</h3>
+    <div id="attList">${renderAtts(atts.attachments||atts.items||[], 'booking', id)}</div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm" ${isGM()?'disabled':''} onclick="bookingForm('${b.id}')">✏️ এডিট করুন</button>
+      <button class="btn sm ghost" onclick="closeModal()">বন্ধ করুন</button>
+    </div>`);
+}
+async function logBookingProduction(bookingId){
+  const kg=Number(toEn($('logKg').value)); const date=$('logDate').value||todayISO();
+  const part=$('logPart').value;
+  if(!kg||kg<=0) return toast('সঠিক কেজি লিখুন।');
+  try{ await api('/api/bookings/log-production',{bookingId, fabricItemId: part||undefined, kg, logDate: date});
+    toast('প্রোডাকশন লগ হয়েছে।',1); closeModal(); renderBooking(); }catch(e){ toast(e.message); }
+}
+/* ---- booking create/edit form ---- */
+let bkParts=[], bkPendingFile=null, bkEditId=null;
+function bookingForm(editId){
+  bkEditId=editId||null; bkPendingFile=null;
+  const b=editId? state.bookings.find(x=>x.id===editId):null;
+  bkParts= b? (b.items||b.fabricParts||[]).map(it=>({name:it.name||it.part||'',fabricType:it.fabricType||it.fabric||'',colour:it.colour||it.color||'',gsm:it.gsm||'',dia:it.dia||'',requiredKg:it.requiredKg||''}))
+             : JSON.parse(JSON.stringify(DEFAULT_PARTS));
+  const isSample = b? (b.kind==='sample') : (bkTab==='sample');
+  openModal(`
+    <h2>${b?'বুকিং এডিট করুন':'নতুন বুকিং'}</h2>
+    ${gmNote()}
+    <div class="tabs"><button class="tab ${!isSample?'active':''}" onclick="bkTab='production';bookingForm(${editId? "'"+editId+"'":'null'})">প্রোডাকশন / বাল্ক</button>
+    <button class="tab ${isSample?'active':''}" onclick="bkTab='sample';bookingForm(${editId? "'"+editId+"'":'null'})">স্যাম্পল</button></div>
+    <div class="grid2">
+      <div><label>বুকিং নম্বর ${isSample?'(SMN-...)':'(CCL-Fb-...)'} — খালি থাকলে অটো</label><input id="fBkNo" value="${esc(b? (b.bookingNo||''): '')}" placeholder="${isSample?'SMN-':'CCL-Fb-'}"></div>
+      <div><label>বায়ার *</label><input id="fBuyer" value="${esc(b? (b.buyer||''): '')}"></div>
+      <div><label>স্টাইল</label><input id="fStyle" value="${esc(b? (b.style||''): '')}"></div>
+      <div><label>অর্ডার নম্বর</label><input id="fOrder" value="${esc(b? (b.orderNo||''): '')}"></div>
+      <div><label>জব নম্বর</label><input id="fJob" value="${esc(b? (b.jobNo||''): '')}"></div>
+      <div><label>ফাইল নম্বর</label><input id="fFile" value="${esc(b? (b.fileNo||''): '')}"></div>
+      <div><label>আইটেমের নাম</label><input id="fItem" value="${esc(b? (b.itemName||''): '')}"></div>
+      <div><label>অর্ডার পরিমাণ (পিস)</label><input id="fQty" inputmode="numeric" value="${esc(b? (b.orderQty||''): '')}"></div>
+      <div><label>শিপমেন্ট তারিখ</label><input id="fShip" type="date" value="${esc(b? (b.shipmentDate||''): '')}"></div>
+      <div><label>বুকিং তারিখ</label><input id="fBkDate" type="date" value="${esc(b? (b.bookingDate||todayISO()): todayISO())}"></div>
+      <div><label>ডেলিভারি তারিখ</label><input id="fDeliv" type="date" value="${esc(b? (b.deliveryDate||''): '')}"></div>
+      <div><label>মার্চেন্ডাইজার</label><input id="fMerch" value="${esc(b? (b.merchandiser||''): '')}"></div>
+    </div>
+    <h3 style="margin-top:16px">ফেব্রিক পার্টস</h3>
+    <div id="partsBox"></div>
+    <button class="btn sm ghost" onclick="addPartRow()">+ আরেকটি পার্ট যোগ করুন</button>
+    ${uploadBoxHTML('booking')}
+    <div class="row" style="margin-top:16px">
+      <button class="btn" ${isGM()?'disabled':''} onclick="saveBooking(${isSample? "'sample'":"'production'"})">সংরক্ষণ করুন</button>
+      <button class="btn ghost" onclick="closeModal()">বাতিল</button>
+    </div>`);
+  renderParts();
+}
+function renderParts(){
+  $('partsBox').innerHTML = bkParts.map((p,i)=>`
+    <div class="card" style="padding:12px;margin-bottom:10px;background:#f7fee7">
+      <div class="row" style="justify-content:space-between"><b>${esc(p.name)||('পার্ট '+(i+1))}</b>
+      <button class="btn sm danger" onclick="bkParts.splice(${i},1);renderParts()">✕ সরান</button></div>
+      <div class="grid2">
+        <div><label>পার্টের নাম</label><input value="${esc(p.name)}" onchange="bkParts[${i}].name=this.value"></div>
+        <div><label>ফেব্রিক টাইপ</label><input value="${esc(p.fabricType)}" onchange="bkParts[${i}].fabricType=this.value"></div>
+        <div><label>কালার</label><input value="${esc(p.colour)}" onchange="bkParts[${i}].colour=this.value"></div>
+        <div><label>GSM</label><input value="${esc(p.gsm)}" onchange="bkParts[${i}].gsm=this.value"></div>
+        <div><label>Dia</label><input value="${esc(p.dia)}" onchange="bkParts[${i}].dia=this.value"></div>
+        <div><label>চাহিদা (কেজি)</label><input inputmode="decimal" value="${esc(p.requiredKg)}" onchange="bkParts[${i}].requiredKg=toEn(this.value)"></div>
+      </div>
+    </div>`).join('');
+}
+function addPartRow(){ bkParts.push({name:'',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''}); renderParts(); }
+async function saveBooking(kind){
+  const booking={ kind,
+    bookingNo:$('fBkNo').value.trim(), buyer:$('fBuyer').value.trim(), style:$('fStyle').value.trim(),
+    orderNo:$('fOrder').value.trim(), jobNo:$('fJob').value.trim(), fileNo:$('fFile').value.trim(),
+    itemName:$('fItem').value.trim(), orderQty:Number(toEn($('fQty').value))||0,
+    shipmentDate:$('fShip').value, bookingDate:$('fBkDate').value, deliveryDate:$('fDeliv').value,
+    merchandiser:$('fMerch').value.trim(),
+    requiredKg: bkParts.reduce((s,p)=>s+(Number(p.requiredKg)||0),0) };
+  if(!booking.buyer) return toast('বায়ারের নাম লিখুন।');
+  try{
+    let r;
+    if(bkEditId) r=await api('/api/bookings/update',{id:bkEditId, booking, items:bkParts});
+    else r=await api('/api/bookings/create',{booking, items:bkParts});
+    const savedId=(r.booking&&r.booking.id)||(r.id)||bkEditId;
+    if(bkPendingFile && savedId) await uploadPendingAttachment('booking', savedId);
+    toast('বুকিং সংরক্ষণ হয়েছে।',1); closeModal(); renderBooking();
+  }catch(e){ toast(e.message); }
+}
+
+/* ===== PROGRAMME ===== */
+let prgMode='booking', prgParts=[];
+const PRG_FIELDS=[
+ ['programNo','প্রোগ্রাম নম্বর (ERP)'],['programDate','প্রোগ্রাম তারিখ'],['jobNo','জব নম্বর'],['bookingNo','বুকিং নম্বর'],['fileNo','ফাইল নম্বর'],
+ ['buyer','বায়ার'],['styleRef','স্টাইল রেফ'],['orderNo','অর্ডার নম্বর'],['shipmentDate','শিপমেন্ট তারিখ'],['location','নিটিং লোকেশন'],
+ ['floor','নিটিং ফ্লোর / ইউনিট'],['machineNo','মেশিন নম্বর'],['fabrication','ফেব্রিকেশন'],['colourRange','কালার রেঞ্জ'],
+ ['ggsm','GGSM'],['fgsm','FGSM'],['finishDia','ফিনিশ Dia'],['machineDiaGauge','মেশিন Dia ও গেজ'],
+ ['programQty','প্রোগ্রাম পরিমাণ'],['yarnRequisitionNo','ইয়ার্ন রিকুইজিশন নম্বর'],['lotNo','লট নম্বর'],['yarnDescription','ইয়ার্ন বিবরণ'],
+ ['brand','ব্র্যান্ড'],['yarnColor','ইয়ার্ন কালার'],['requisitionQty','রিকুইজিশন পরিমাণ'],['garmentsColor','গার্মেন্টস কালার'],
+ ['startDate','শুরুর তারিখ'],['endDate','শেষ তারিখ'],['feeder','ফিডার'],['batchNo','ব্যাচ নম্বর'],
+ ['spandexStitchLength','স্প্যানডেক্স স্টিচ লেন্থ'],['attention','অ্যাটেনশন']];
+async function renderProgramme(){
+  const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+  try{
+    const r=await api('/api/programmes/list'); state.programmes=r.programmes||r.items||[];
+    refreshBadges();
+    c.innerHTML = gmNote() + `
+    <div class="tabs"><span style="flex:1"></span>
+      <button class="btn sm" ${isGM()?'disabled':''} onclick="programmeForm()">+ নতুন প্রোগ্রাম</button>
+      <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="openPaste('programme')">📋 কপি-পেস্টে একসাথে যোগ করুন</button></div>
+    <div id="prgList"></div>`;
+    renderProgrammeList();
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+function renderProgrammeList(){
+  const el=$('prgList'); if(!el) return;
+  el.innerHTML = state.programmes.length? state.programmes.map(p=>{
+    const tgt=Number(p.targetKg||p.programQty||0), prod=Number(p.producedKg||0), pct=tgt?Math.min(100,Math.round(prod/tgt*100)):0;
+    return `<div class="card" onclick="programmeDetail('${p.id}')" style="cursor:pointer">
+      <div class="row" style="justify-content:space-between"><b>${esc(p.programNo||p.programmeNo||'')}</b>
+      <span class="badge ${p.status==='running'?'b-green':p.status==='completed'?'b-blue':'b-grey'}">${p.status==='running'?'▶ চলমান প্রোগ্রাম':esc(p.status||'নতুন')}</span></div>
+      <div class="muted">${esc(p.buyer||'')} · ${esc(p.styleRef||p.style||'')} · মেশিন ${esc(p.machineNo||'—')} · ${esc(p.programDate||'')}</div>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="row small"><span>উৎপাদন: <b>${fmtKg(prod)}</b> / ${fmtKg(tgt)} কেজি</span><span>বাকি: <b>${fmtKg(tgt-prod)}</b> কেজি</span>
+      <span>জব: ${esc(p.jobNo||'—')} · বুকিং: ${esc(p.bookingNo||'—')}</span></div>
+    </div>`;
+  }).join('') : '<div class="card"><p class="muted">কোনো প্রোগ্রাম নেই।</p></div>';
+}
+async function programmeDetail(id){
+  const p=state.programmes.find(x=>x.id===id); if(!p) return;
+  const atts=await api('/api/attachments/list',{entityType:'programme',entityId:id}).catch(()=>({attachments:[]}));
+  const tgt=Number(p.targetKg||p.programQty||0), prod=Number(p.producedKg||0);
+  openModal(`
+    <h2>প্রোগ্রাম ${esc(p.programNo||'')}</h2>
+    <h3 style="margin-top:10px">প্রোগ্রাম শিটের তথ্য</h3>
+    <div class="kv">${PRG_FIELDS.map(([k,l])=> p[k]? `<b>${l}</b><span>${esc(p[k])}</span>`:'').join('')}
+      <b>টার্গেট</b><span>${fmtKg(tgt)} কেজি</span><b>উৎপাদন</b><span>${fmtKg(prod)} কেজি</span>
+      <b>বাকি</b><span>${fmtKg(tgt-prod)} কেজি</span><b>শিফট</b><span>${esc(p.shift||'—')}</span><b>স্ট্যাটাস</b><span>${esc(p.status||'—')}</span></div>
+    <div class="progress" style="margin-top:10px"><div style="width:${tgt?Math.min(100,prod/tgt*100):0}%"></div></div>
+    ${isGM()? gmNote() : `
+    <h3 style="margin-top:14px">প্রোডাকশন লগ করুন</h3>
+    <div class="grid2"><div><label>পরিমাণ (কেজি)</label><input id="prgKg" inputmode="decimal" placeholder="যেমন: ২০০"></div>
+    <div><label>তারিখ</label><input id="prgDate" type="date" value="${todayISO()}"></div></div>
+    <button class="btn" style="margin-top:10px" onclick="logProgrammeProduction('${p.id}')">প্রোডাকশন যোগ করুন</button>
+    <p class="muted small">প্রোগ্রামে লগ করলে সংশ্লিষ্ট বুকিংয়েও উৎপাদন যোগ হবে।</p>`}
+    <h3 style="margin-top:16px">অ্যাটাচমেন্ট</h3>
+    <div id="attList">${renderAtts(atts.attachments||atts.items||[], 'programme', id)}</div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm" ${isGM()?'disabled':''} onclick="programmeForm('${p.id}')">✏️ এডিট করুন</button>
+      <button class="btn sm ghost" onclick="closeModal()">বন্ধ করুন</button>
+    </div>`);
+}
+async function logProgrammeProduction(pid){
+  const kg=Number(toEn($('prgKg').value)); const date=$('prgDate').value||todayISO();
+  if(!kg||kg<=0) return toast('সঠিক কেজি লিখুন।');
+  try{ await api('/api/programmes/log-production',{programmeId:pid, kg, logDate:date});
+    toast('প্রোডাকশন লগ হয়েছে — বুকিংয়েও যোগ হয়েছে।',1); closeModal(); renderProgramme(); }catch(e){ toast(e.message); }
+}
+let prgPendingFile=null, prgEditId=null;
+function programmeForm(editId){
+  prgEditId=editId||null; prgPendingFile=null;
+  const p=editId? state.programmes.find(x=>x.id===editId):null;
+  prgParts = p? [{name:'',fabricType:p.fabrication||'',colour:p.garmentsColor||'',gsm:p.ggsm||'',dia:p.finishDia||'',requiredKg:p.targetKg||''}]
+               : [{name:'Body',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''}];
+  const val=k=> p? esc(p[k]||'') : '';
+  openModal(`
+    <h2>${p?'প্রোগ্রাম এডিট করুন':'নতুন প্রোগ্রাম'}</h2>${gmNote()}
+    <div class="tabs">
+      <button class="tab ${prgMode==='booking'?'active':''}" onclick="prgMode='booking';programmeForm(${editId? "'"+editId+"'":'null'})">বুকিং লিস্ট থেকে</button>
+      <button class="tab ${prgMode==='standalone'?'active':''}" onclick="prgMode='standalone';programmeForm(${editId? "'"+editId+"'":'null'})">শিট থেকে সরাসরি</button>
+    </div>
+    ${prgMode==='booking' && !p ? `<label>বুকিং বেছে নিন</label>
+      <select id="fPrgBooking" onchange="fillFromBooking(this.value)">
+        <option value="">— বুকিং বাছুন —</option>
+        ${state.bookings.map(b=>`<option value="${b.id}">${esc(b.bookingNo||'')} — ${esc(b.buyer||'')} · ${esc(b.style||'')}</option>`).join('')}
+      </select>`:''}
+    <div class="grid2">
+      ${PRG_FIELDS.map(([k,l])=>{
+        const isDate=/Date$/.test(k); const isNum=['programQty','requisitionQty','ggsm','fgsm'].includes(k);
+        return `<div><label>${l}${k==='programNo'?' — খালি থাকলে অটো (PRG)':''}</label>
+        <input id="pf_${k}" type="${isDate?'date':isNum?'number':'text'}" value="${isDate? val(k): val(k)}" ${k==='programNo'&&!p?'placeholder="খালি রাখলে অটো"':''}></div>`;
+      }).join('')}
+      <div><label>টার্গেট (কেজি)</label><input id="pf_targetKg" inputmode="decimal" value="${val('targetKg')}"></div>
+      <div><label>শিফট</label><select id="pf_shift"><option value="">—</option><option ${p&&p.shift==='Day'?'selected':''}>Day</option><option ${p&&p.shift==='Night'?'selected':''}>Night</option></select></div>
+      <div><label>স্ট্যাটাস</label><select id="pf_status">
+        ${['new','running','completed','paused'].map(s=>`<option value="${s}" ${p&&p.status===s?'selected':''}>${{new:'নতুন',running:'চলমান',completed:'সম্পন্ন',paused:'বিরতি'}[s]}</option>`).join('')}</select></div>
+    </div>
+    ${prgMode==='standalone' ? `<h3 style="margin-top:16px">শিটের বুকিং (সরাসরি)</h3>
+      <div class="grid2">
+        <div><label>শিট বুকিং নম্বর</label><input id="pf_standaloneBookingNo" value="${val('bookingNo')}"></div>
+        <div><label>বায়ার</label><input id="pf_standaloneBuyer" value="${val('buyer')}"></div>
+        <div><label>স্টাইল</label><input id="pf_standaloneStyle" value="${val('styleRef')}"></div>
+        <div><label>অর্ডার নম্বর</label><input id="pf_standaloneOrder" value="${val('orderNo')}"></div>
+      </div>
+      <h3 style="margin-top:14px">ফেব্রিক</h3><div id="prgPartsBox"></div>
+      <button class="btn sm ghost" onclick="prgParts.push({name:'',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''});renderPrgParts()">+ আরেকটি পার্ট</button>`
+      : `<p class="note">বুকিং থেকে নিলে বায়ার / স্টাইল / অর্ডার / ফেব্রিক আপনা-আপনি বসবে — দরকার হলে এখানেই ঠিক করে নিন।</p>`}
+    ${uploadBoxHTML('programme')}
+    <div class="row" style="margin-top:16px">
+      <button class="btn" ${isGM()?'disabled':''} onclick="saveProgramme()">সংরক্ষণ করুন</button>
+      <button class="btn ghost" onclick="closeModal()">বাতিল</button>
+    </div>`);
+  if(prgMode==='standalone') renderPrgParts();
+}
+function renderPrgParts(){
+  const box=$('prgPartsBox'); if(!box) return;
+  box.innerHTML=prgParts.map((pp,i)=>`<div class="card" style="padding:12px;background:#f7fee7"><div class="grid2">
+    <div><label>পার্ট</label><input value="${esc(pp.name)}" onchange="prgParts[${i}].name=this.value"></div>
+    <div><label>ফেব্রিক টাইপ</label><input value="${esc(pp.fabricType)}" onchange="prgParts[${i}].fabricType=this.value"></div>
+    <div><label>কালার</label><input value="${esc(pp.colour)}" onchange="prgParts[${i}].colour=this.value"></div>
+    <div><label>GSM</label><input value="${esc(pp.gsm)}" onchange="prgParts[${i}].gsm=this.value"></div>
+    <div><label>Dia</label><input value="${esc(pp.dia)}" onchange="prgParts[${i}].dia=this.value"></div>
+    <div><label>চাহিদা (কেজি)</label><input inputmode="decimal" value="${esc(pp.requiredKg)}" onchange="prgParts[${i}].requiredKg=toEn(this.value)"></div>
+  </div></div>`).join('');
+}
+function fillFromBooking(bid){
+  const b=state.bookings.find(x=>x.id===bid); if(!b) return;
+  const set=(k,v)=>{ const el=$('pf_'+k); if(el) el.value=v||''; };
+  set('bookingNo',b.bookingNo); set('jobNo',b.jobNo); set('fileNo',b.fileNo); set('buyer',b.buyer);
+  set('styleRef',b.style); set('orderNo',b.orderNo); set('shipmentDate',b.shipmentDate);
+  const it=(b.items||b.fabricParts||[])[0];
+  if(it){ set('fabrication',it.fabricType||it.fabric); set('colourRange',it.colour||it.color); set('ggsm',it.gsm); set('finishDia',it.dia); set('targetKg',b.requiredKg); }
+  toast('বুকিং থেকে তথ্য বসানো হয়েছে — যাচাই করে নিন।',1);
+}
+async function saveProgramme(){
+  const programme={}; PRG_FIELDS.forEach(([k])=>{ const el=$('pf_'+k); if(el) programme[k]=el.value.trim(); });
+  programme.targetKg=Number(toEn($('pf_targetKg').value))||Number(programme.programQty)||0;
+  programme.shift=$('pf_shift').value; programme.status=$('pf_status').value;
+  if(prgMode==='standalone'){
+    programme.standaloneBooking={ bookingNo:$('pf_standaloneBookingNo').value.trim(), buyer:$('pf_standaloneBuyer').value.trim(),
+      style:$('pf_standaloneStyle').value.trim(), orderNo:$('pf_standaloneOrder').value.trim(), items:prgParts };
+    programme.buyer=programme.buyer||programme.standaloneBooking.buyer;
+    programme.styleRef=programme.styleRef||programme.standaloneBooking.style;
+    programme.bookingNo=programme.bookingNo||programme.standaloneBooking.bookingNo;
+    programme.orderNo=programme.orderNo||programme.standaloneBooking.orderNo;
+  }
+  try{
+    let r;
+    if(prgEditId) r=await api('/api/programmes/update',{id:prgEditId, programme});
+    else r=await api('/api/programmes/create',{programme, standaloneBooking: programme.standaloneBooking});
+    const savedId=(r.programme&&r.programme.id)||r.id||prgEditId;
+    if(prgPendingFile && savedId) await uploadPendingAttachment('programme', savedId);
+    toast('প্রোগ্রাম সংরক্ষণ হয়েছে।',1); closeModal(); renderProgramme();
+  }catch(e){ toast(e.message); }
+}
+
+/* ===== YARN DEMAND ===== */
+let yarnFilter={buyer:''};
+async function renderYarn(){
+  const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+  try{
+    const r=await api('/api/yarn/list'); state.yarn=r.demands||r.items||[];
+    refreshBadges();
+    const open=state.yarn.filter(d=>['waiting','partial'].includes(d.status));
+    const totDem=state.yarn.reduce((s,d)=>s+Number(d.demandQty||0),0);
+    const totAlloc=state.yarn.reduce((s,d)=>s+Number(d.allocatedKg||0),0);
+    const buyers=[...new Set(state.yarn.map(d=>d.buyer).filter(Boolean))];
+    c.innerHTML = gmNote() + `
+    <div class="tabs"><span style="flex:1"></span>
+      <button class="btn sm" ${isGM()?'disabled':''} onclick="yarnForm()">+ নতুন ডিমান্ড</button>
+      <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="openPaste('yarn')">📋 কপি-পেস্টে একসাথে যোগ করুন</button></div>
+    <div class="card"><div class="row">
+      <span class="badge b-amber">খোলা ডিমান্ড: ${toBn(open.length)}টি</span>
+      <span class="badge b-blue">মোট ডিমান্ড: ${fmtKg(totDem)} কেজি</span>
+      <span class="badge b-green">বরাদ্দ: ${fmtKg(totAlloc)} কেজি</span>
+      <select id="yarnBuyer" style="max-width:200px" onchange="yarnFilter.buyer=this.value;renderYarnList()">
+        <option value="">সব বায়ার</option>${buyers.map(b=>`<option ${yarnFilter.buyer===b?'selected':''}>${esc(b)}</option>`).join('')}</select>
+    </div></div>
+    <div id="yarnList"></div>`;
+    renderYarnList();
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+function yarnStatusBadge(d){
+  const s=d.status||'waiting';
+  return s==='received'? '<span class="badge b-green">ইয়ার্ন পাওয়া গেছে</span>'
+    : s==='allocated'? '<span class="badge b-blue">সম্পূর্ণ বরাদ্দ</span>'
+    : s==='partial'? '<span class="badge b-amber">আংশিক বরাদ্দ</span>'
+    : '<span class="badge b-amber">অপেক্ষমাণ</span>';
+}
+function renderYarnList(){
+  const el=$('yarnList'); if(!el) return;
+  let list=state.yarn; if(yarnFilter.buyer) list=list.filter(d=>d.buyer===yarnFilter.buyer);
+  const groups={}; list.forEach(d=>{ (groups[d.buyer||'—']=groups[d.buyer||'—']||[]).push(d); });
+  el.innerHTML = list.length? Object.keys(groups).sort().map(buyer=>{
+    const g=groups[buyer], gKg=g.reduce((s,d)=>s+Number(d.demandQty||0),0);
+    return `<h3 style="margin:14px 2px 8px">${esc(buyer)} <span class="muted small">— ${toBn(g.length)}টি · ${fmtKg(gKg)} কেজি</span></h3>` +
+    g.map(d=>`<div class="card">
+      <div class="row" style="justify-content:space-between"><b>${esc(d.demandNo||d.no||'')}</b>${yarnStatusBadge(d)}</div>
+      <div class="muted small">ফাইল: ${esc(d.fileNo||'—')} · অর্ডার: ${esc(d.orderNo||'—')} · বুকিং: ${esc(d.bookingNo||'—')} · জব: ${esc(d.jobNo||'—')} · প্রোগ্রাম: ${esc(d.programNo||'—')} · রিকুইজিশন: ${esc(d.requisitionNo||'—')}</div>
+      <div class="small" style="margin-top:6px">কাউন্ট: ${esc(d.count||'—')} · ব্র্যান্ড: ${esc(d.brand||'—')} · লট: ${esc(d.lot||'—')} · সাপ্লায়ার: ${esc(d.supplier||'—')} · কম্পোজিশন: ${esc(d.composition||'—')} · টাইপ: ${esc(d.type||'—')} · কালার: ${esc(d.color||'—')}</div>
+      <div class="small">ডিমান্ড: <b>${fmtKg(d.demandQty)} কেজি</b> · বরাদ্দ: <b>${fmtKg(d.allocatedKg||0)} কেজি</b> · কোন: ${toBn(d.noOfCone||'—')} · কার্টন: ${toBn(d.noOfCtn||'—')}</div>
+      ${d.remark? `<div class="small muted">মন্তব্য: ${esc(d.remark)}</div>`:''}
+      ${isGM()? '' : `<div class="row" style="margin-top:10px">
+        <input id="alloc_${d.id}" inputmode="decimal" placeholder="বরাদ্দ কেজি" style="max-width:140px">
+        <button class="btn sm" onclick="allocateYarn('${d.id}')">বরাদ্দ করুন</button>
+        ${d.status!=='received'? `<button class="btn sm ghost" onclick="receiveYarn('${d.id}')">✓ ইয়ার্ন পাওয়া গেছে</button>`:''}
+        <button class="btn sm ghost" onclick="yarnForm('${d.id}')">✏️ এডিট</button>
+      </div>`}
+    </div>`).join('');
+  }).join('') : '<div class="card"><p class="muted">কোনো ডিমান্ড নেই।</p></div>';
+}
+async function allocateYarn(id){
+  const kg=Number(toEn($('alloc_'+id).value)); if(!kg||kg<=0) return toast('বরাদ্দ কেজি লিখুন।');
+  try{ await api('/api/yarn/allocate',{demandId:id, kg}); toast('বরাদ্দ হয়েছে।',1); renderYarn(); }catch(e){ toast(e.message); }
+}
+async function receiveYarn(id){
+  try{ await api('/api/yarn/receive',{demandId:id}); toast('ইয়ার্ন পাওয়া গেছে হিসেবে চিহ্নিত হয়েছে।',1); renderYarn(); }catch(e){ toast(e.message); }
+}
+let yarnPendingFile=null, yarnEditId=null;
+function yarnForm(editId){
+  yarnEditId=editId||null; yarnPendingFile=null;
+  const d=editId? state.yarn.find(x=>x.id===editId):null;
+  const v=k=> d? esc(d[k]||''):'';
+  const F=[['demandNo','ডিমান্ড নম্বর'],['date','তারিখ'],['location','লোকেশন'],['floor','ফ্লোর'],['bodyPart','বডি পার্ট'],['buyer','বায়ার / ইউনিট'],['fileNo','ফাইল নম্বর'],['internalRef','ইন্টারনাল রেফ'],['orderNo','অর্ডার নম্বর'],['bookingNo','বুকিং নম্বর'],['jobNo','জব নম্বর'],['knittingCompany','নিটিং কোম্পানি'],['programNo','প্রোগ্রাম নম্বর'],['requisitionNo','রিকুইজিশন নম্বর'],['count','কাউন্ট'],['brand','ব্র্যান্ড'],['lot','লট'],['supplier','সাপ্লায়ার'],['composition','কম্পোজিশন'],['type','টাইপ'],['color','কালার'],['demandQty','ডিমান্ড পরিমাণ (কেজি)'],['noOfCone','কোন সংখ্যা'],['noOfCtn','কার্টন সংখ্যা'],['remark','মন্তব্য']];
+  openModal(`<h2>${d?'ডিমান্ড এডিট করুন':'নতুন ইয়ার্ন ডিমান্ড'}</h2>${gmNote()}
+    <div class="grid2">${F.map(([k,l])=>`<div><label>${l}</label>
+      <input id="yf_${k}" type="${k==='date'?'date':(k==='demandQty'||k==='noOfCone'||k==='noOfCtn')?'number':'text'}" value="${k==='date'&&!d? todayISO(): v(k)}"></div>`).join('')}</div>
+    ${uploadBoxHTML('yarn')}
+    <div class="row" style="margin-top:16px">
+      <button class="btn" ${isGM()?'disabled':''} onclick="saveYarn()">সংরক্ষণ করুন</button>
+      <button class="btn ghost" onclick="closeModal()">বাতিল</button>
+    </div>`);
+}
+async function saveYarn(){
+  const demand={}; ['demandNo','date','location','floor','bodyPart','buyer','fileNo','internalRef','orderNo','bookingNo','jobNo','knittingCompany','programNo','requisitionNo','count','brand','lot','supplier','composition','type','color','demandQty','noOfCone','noOfCtn','remark'].forEach(k=>{
+    const el=$('yf_'+k); if(el) demand[k]=el.value.trim(); });
+  demand.demandQty=Number(toEn(demand.demandQty))||0;
+  if(!demand.buyer) return toast('বায়ার লিখুন।');
+  try{
+    let r;
+    if(yarnEditId) r=await api('/api/yarn/update',{id:yarnEditId, demand});
+    else r=await api('/api/yarn/create',{demand});
+    const savedId=(r.demand&&r.demand.id)||r.id||yarnEditId;
+    if(yarnPendingFile && savedId) await uploadPendingAttachment('yarn', savedId);
+    toast('ডিমান্ড সংরক্ষণ হয়েছে।',1); closeModal(); renderYarn();
+  }catch(e){ toast(e.message); }
+}
+
+/* ===== TEAM (Sample Supervisor only) ===== */
+const SEED_STRUCTURE=[
+ ['GM','gm'],['Manager','manager'],['Assistant Manager','assistant_manager'],['Production Officer','production_officer'],
+ ['Programmer','programmer'],['Line Supervisor','line_supervisor'],['Floor Line','floor_line'],['Sample Executive','sample_executive'],
+ ['Sample Supervisor','sample_supervisor'],['Sample Man','sample_man'],['Yarn Demander','yarn_demander'],['Merchandiser','merchandiser'],
+ ['Operator','operator'],['Helper','helper'],['Operator','operator'],['Helper','helper']];
+async function renderTeam(){
+  if(!isSS()){ $('content').innerHTML='<div class="err" style="display:block">টিম পেজ শুধু Sample Supervisor দেখতে পারে।</div>'; return; }
+  const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+  try{
+    const r=await api('/api/team/list'); state.team=r.members||r.items||[];
+    const reg=await api('/api/team/pin-register').catch(()=>({register:[]})); state.pinReg=reg.register||reg.items||[];
+    c.innerHTML = `
+    <div class="card"><h3>👥 টিম স্ট্রাকচার</h3>
+      <p class="muted">১৬টি পদের কাঠামো এক ক্লিকে তৈরি করুন, তারপর প্রত্যেকের নাম বসান ও পিন দিন।</p>
+      <div class="row"><button class="btn" onclick="seedTeam()">🏗️ এই কাঠামো তৈরি করুন (১৬ পদ)</button>
+      <button class="btn ghost" onclick="teamAddForm()">+ সদস্য যোগ করুন</button></div>
+    </div>
+    <div class="card"><h3>সদস্যরা (${toBn(state.team.length)} জন)</h3>
+      ${state.team.length? state.team.map(m=>`<div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)">
+        <span><b>${esc(m.name)}</b> · ${roleBn(m.role)} ${m.shift? '· '+esc(m.shift):''} ${m.unit? '· '+esc(m.unit):''}</span>
+        <span class="row">
+          <button class="btn sm ghost" onclick="teamPinForm('${m.id}','${esc(m.name)}')">🔑 পিন তৈরি / রিসেট</button>
+          <button class="btn sm danger" onclick="deleteMember('${m.id}','${esc(m.name)}')">মুছুন</button>
+        </span></div>`).join('') : '<p class="muted">কোনো সদস্য নেই।</p>'}
+    </div>
+    <div class="card"><h3>🔐 পিন রেজিস্টার</h3>
+      <p class="muted small">পিনের মান কখনো এখানে দেখানো হয় না — শুধু কে, কবে, কার দেওয়া, বর্তমান না পুরনো।</p>
+      ${state.pinReg.length? `<table><tr><th>পদবি</th><th>সদস্য</th><th>তারিখ</th><th>দিয়েছেন</th><th>অবস্থা</th></tr>
+        ${state.pinReg.map(p=>`<tr><td>${roleBn(p.role)}</td><td>${esc(p.memberName||p.name||'')}</td><td>${esc(p.date||'')}</td><td>${esc(p.givenBy||'')}</td><td>${p.status==='current'? '<span class="badge b-green">বর্তমান</span>':'<span class="badge b-grey">পুরনো</span>'}</td></tr>`).join('')}</table>`
+      : '<p class="muted">এখনো কোনো পিন রেজিস্টার এন্ট্রি নেই।</p>'}
+    </div>`;
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+async function seedTeam(){
+  if(!confirm('১৬টি পদের কাঠামো তৈরি হবে। চালিয়ে যাবেন?')) return;
+  try{ await api('/api/team/seed'); toast('টিম স্ট্রাকচার তৈরি হয়েছে।',1); renderTeam(); }catch(e){ toast(e.message); }
+}
+function teamAddForm(){
+  openModal(`<h2>সদস্য যোগ করুন</h2>
+    <label>নাম *</label><input id="tmName">
+    <label>পদবি</label><select id="tmRole">${Object.keys(ROLES).map(k=>`<option value="${k}">${ROLES[k]}</option>`).join('')}</select>
+    <label>শিফট</label><select id="tmShift"><option value="">—</option><option>Day</option><option>Night</option></select>
+    <label>ইউনিট</label><input id="tmUnit" placeholder="যেমন: Knitting-1">
+    <div class="row" style="margin-top:14px"><button class="btn" onclick="saveMember()">যোগ করুন</button>
+    <button class="btn ghost" onclick="closeModal()">বাতিল</button></div>`);
+}
+async function saveMember(){
+  const name=$('tmName').value.trim(); if(!name) return toast('নাম লিখুন।');
+  try{ await api('/api/team/add',{name, role:$('tmRole').value, shift:$('tmShift').value, unit:$('tmUnit').value.trim()});
+    toast('সদস্য যোগ হয়েছে।',1); closeModal(); renderTeam(); }catch(e){ toast(e.message); }
+}
+function teamPinForm(memberId, name){
+  openModal(`<h2>পিন তৈরি / রিসেট — ${esc(name)}</h2>
+    <p class="note">পিন ৪–৬ সংখ্যার। বাংলা সংখ্যা লিখলেও চলবে। পুরনো পিন থাকলে সেটা বাতিল হয়ে নতুন পিন চালু হবে।</p>
+    <label>নতুন পিন</label><input id="tmPin" class="pin-input" inputmode="numeric" placeholder="৪–৬ সংখ্যা">
+    <label>পিন আবার লিখুন</label><input id="tmPin2" class="pin-input" inputmode="numeric" placeholder="পিন নিশ্চিত করুন">
+    <div class="row" style="margin-top:14px"><button class="btn" onclick="savePin('${memberId}')">পিন সংরক্ষণ করুন</button>
+    <button class="btn ghost" onclick="closeModal()">বাতিল</button></div>`);
+}
+async function savePin(memberId){
+  const pin=toEn($('tmPin').value.trim()), pin2=toEn($('tmPin2').value.trim());
+  if(pin.length<4||pin.length>6||!/^\d+$/.test(pin)) return toast('পিন ৪–৬ সংখ্যার হতে হবে।');
+  if(pin!==pin2) return toast('দুই পিন মিলছে না।');
+  try{ await api('/api/team/set-pin',{memberId, pin}); toast('পিন সংরক্ষণ হয়েছে।',1); closeModal(); renderTeam(); }catch(e){ toast(e.message); }
+}
+async function deleteMember(memberId, name){
+  if(!confirm('“'+name+'” কে টিম থেকে মুছে ফেলবেন?')) return;
+  try{ await api('/api/team/delete',{memberId}); toast('সদস্য মোছা হয়েছে।',1); renderTeam(); }catch(e){ toast(e.message); }
+}
+
+/* ===== COPY-PASTE EXCEL ENTRY ===== */
+let pasteCtx=null, pasteRows=[], pasteCols=[];
+const ALIASES={
+ bookingNo:['booking no','booking number','booking','বুকিং নং','বুকিং নম্বর'],
+ buyer:['buyer','বায়ার'], style:['style','style ref','স্টাইল'], orderNo:['order no','order number','অর্ডার নং'],
+ jobNo:['job no','job number','জব নং'], fileNo:['file no','file number','ফাইল নং'],
+ itemName:['item','item name','আইটেম'], orderQty:['order qty','qty','quantity','পরিমাণ'],
+ shipmentDate:['shipment date','shipment','শিপমেন্ট'], bookingDate:['booking date','বুকিং তারিখ'],
+ deliveryDate:['delivery date','ডেলিভারি'], merchandiser:['merchandiser','মার্চেন্ডাইজার'],
+ programNo:['program no','programme no','program number','erp no','erp','প্রোগ্রাম নং'],
+ programDate:['program date','programme date','প্রোগ্রাম তারিখ'],
+ machineNo:['machine no','machine','মেশিন'], targetKg:['target kg','program qty','program qnty','পরিমাণ কেজি'],
+ demandNo:['demand no','demand number','ডিমান্ড নং'], date:['date','তারিখ'],
+ internalRef:['internal ref','internal reference','ইন্টারনাল রেফ'],
+ requisitionNo:['requisition no','reqn. no','reqn no','req no','রিকুইজিশন নং'],
+ count:['count','কাউন্ট'], brand:['brand','ব্র্যান্ড'], lot:['lot','লট নং'], supplier:['supplier','সাপ্লায়ার'],
+ composition:['composition','কম্পোজিশন'], type:['type','টাইপ'], color:['color','colour','কালার'],
+ demandQty:['demand qty','demand qnty','demand','ডিমান্ড পরিমাণ'],
+ noOfCone:['no of cone','cones','কোন'], noOfCtn:['no of ctn','ctns','cartons','কার্টন'],
+ remark:['remark','remarks','মন্তব্য'], location:['location','লোকেশন'], floor:['floor','ফ্লোর'],
+ bodyPart:['body part','বডি পার্ট'], knittingCompany:['knitting company','কোম্পানি'],
+ ggsm:['ggsm'], fgsm:['fgsm'], finishDia:['finish dia','ফিনিশ dia'],
+ requiredKg:['required kg','req kg','চাহিদা কেজি'], gsm:['gsm'], dia:['dia'],
+ fabricType:['fabric','fabric type','ফেব্রিক'], colour:['colour','color','কালার'],
+ startDate:['start date','শুরুর তারিখ'], endDate:['end date','শেষ তারিখ'], shift:['shift','শিফট'], status:['status','স্ট্যাটাস']};
+const PASTE_DEFS={
+ booking:{cols:['bookingNo','buyer','style','orderNo','jobNo','fileNo','itemName','orderQty','shipmentDate','bookingDate','deliveryDate','merchandiser'], title:'বুকিং'},
+ programme:{cols:['programNo','programDate','jobNo','bookingNo','fileNo','buyer','style','orderNo','shipmentDate','machineNo','targetKg','location','floor','shift','status'], title:'প্রোগ্রাম'},
+ yarn:{cols:['demandNo','date','buyer','fileNo','internalRef','orderNo','bookingNo','jobNo','programNo','requisitionNo','count','brand','lot','supplier','composition','type','color','demandQty','noOfCone','noOfCtn','remark'], title:'ইয়ার্ন ডিমান্ড'}};
+function openPaste(kind){
+  pasteCtx=kind; pasteRows=[]; pasteCols=PASTE_DEFS[kind].cols;
+  $('pasteBox').innerHTML=`
+    <h2>কপি-পেস্টে একসাথে যোগ করুন — ${PASTE_DEFS[kind].title}</h2>
+    <p class="muted">Excel থেকে কপি করে নিচে পেস্ট করুন। হেডার সারি আপনা-আপনি চেনা হবে; ভুল থাকলে গ্রিডে ঠিক করে নিন। <b>কিছুই সংরক্ষণ হবে না যতক্ষণ না আপনি যাচাই করে "সংরক্ষণ করুন" চাপেন।</b></p>
+    <textarea id="pasteText" rows="7" placeholder="Excel থেকে কপি করা টেবিল এখানে পেস্ট করুন…"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" onclick="parsePaste()">টেবিলে সাজান</button>
+      <button class="btn ghost" onclick="document.getElementById('pasteModal').classList.remove('open')">বন্ধ করুন</button>
+    </div>
+    <div id="pasteGridWrap" style="margin-top:14px"></div>`;
+  $('pasteModal').classList.add('open');
+}
+/* split a line on Tab; fallback comma with quote-awareness + thousands-comma protection */
+function splitLine(line){
+  if(line.includes('\t')) return line.split('\t').map(s=>s.trim());
+  const out=[]; let cur='', inQ=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(ch==='"'){ inQ=!inQ; continue; }
+    if(ch===',' && !inQ){
+      // thousands separator: digit , digit-digit-digit (e.g. 1,500.00) -> keep
+      const before=cur.slice(-1), after=line.slice(i+1,i+4);
+      if(/\d/.test(before) && /^\d{3}(\D|$)/.test(after)){ cur+=ch; continue; }
+      out.push(cur.trim()); cur=''; continue;
+    }
+    cur+=ch;
+  }
+  out.push(cur.trim()); return out;
+}
+function normHeader(h){ return toEn(String(h||'')).toLowerCase().replace(/[.\-_]/g,' ').replace(/\s+/g,' ').trim(); }
+function parseDateBn(s){
+  s=toEn(String(s||'').trim()); if(!s) return '';
+  let m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if(m) return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/); if(m) return s.replace(/\//g,'-');
+  return s;
+}
+function parsePaste(){
+  const raw=$('pasteText').value; if(!raw.trim()) return toast('প্রথমে Excel থেকে কপি করে পেস্ট করুন।');
+  const lines=raw.split(/\r?\n/);
+  // find header row within first 12 lines
+  let hi=-1, header=[];
+  for(let i=0;i<Math.min(12,lines.length);i++){
+    const cells=splitLine(lines[i]);
+    const hits=cells.filter(c=>{ const n=normHeader(c); return Object.keys(ALIASES).some(k=>ALIASES[k].some(a=>normHeader(a)===n)); }).length;
+    if(cells.length>=2 && hits>=2){ hi=i; header=cells; break; }
+  }
+  if(hi<0) return toast('হেডার সারি পাওয়া যায়নি — প্রথম সারিতে কলামের নাম (যেমন Buyer, Order No) থাকতে হবে।');
+  const colMap=header.map(h=>{ const n=normHeader(h);
+    for(const k of Object.keys(ALIASES)) if(ALIASES[k].some(a=>normHeader(a)===n)) return k;
+    return null; });
+  // data lines: rejoin continuation lines (a line with fewer cells than header that looks like a fragment)
+  const rows=[]; let cur=null;
+  for(let i=hi+1;i<lines.length;i++){
+    const line=lines[i]; if(!line.trim()) continue;
+    const cells=splitLine(line);
+    const joined=cells.join(' ').trim();
+    if(/^total/i.test(joined)) continue;
+    if(cur && cells.length < header.length*0.6){
+      // continuation of previous row's last non-empty cell (multi-line Order No / Internal Ref)
+      for(let j=colMap.length-1;j>=0;j--){ if(colMap[j] && cur[j]){ cur[j]=cur[j]+' '+joined; break; } }
+      continue;
+    }
+    if(cur) rows.push(cur);
+    cur=new Array(header.length).fill(''); cells.forEach((c,j)=>{ if(j<header.length) cur[j]=c; });
+  }
+  if(cur) rows.push(cur);
+  pasteRows=rows.map(cells=>{
+    const obj={_error:''};
+    colMap.forEach((k,j)=>{ if(k) obj[k]=cells[j]||''; });
+    // normalize
+    Object.keys(obj).forEach(k=>{ if(/Date$/.test(k)||k==='date') obj[k]=parseDateBn(obj[k]); });
+    ['orderQty','targetKg','demandQty','noOfCone','noOfCtn'].forEach(k=>{ if(obj[k]!=null) obj[k]=toEn(String(obj[k]).replace(/,/g,'')); });
+    return obj;
+  }).filter(o=>Object.keys(o).some(k=>k!=='_error' && String(o[k]).trim()));
+  renderPasteGrid();
+}
+function renderPasteGrid(){
+  const w=$('pasteGridWrap'); if(!w) return;
+  const cols=pasteCols.filter(c=>pasteRows.some(r=>String(r[c]||'').trim()) || ['bookingNo','buyer','programNo','demandNo'].includes(c));
+  w.innerHTML = pasteRows.length? `
+    <p class="muted">${toBn(pasteRows.length)}টি সারি পাওয়া গেছে — সেল এডিট করা যাবে, ভুল সারি মুছে ফেলুন।</p>
+    <div class="paste-grid"><table><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th></th></tr>
+    ${pasteRows.map((r,i)=>`<tr class="${r._error?'err-cell':''}">${cols.map(c=>`<td><input value="${esc(r[c]||'')}" onchange="pasteRows[${i}]['${c}']=this.value"></td>`).join('')}
+      <td><button class="btn sm danger" onclick="pasteRows.splice(${i},1);renderPasteGrid()">✕</button></td></tr>
+      ${r._error? `<tr><td colspan="${cols.length+1}" class="danger-text small">${esc(r._error)}</td></tr>`:''}`).join('')}</table></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" onclick="pasteRows.push({});renderPasteGrid()">+ সারি যোগ করুন</button>
+      <button class="btn" onclick="savePaste()">✓ যাচাই শেষ — সংরক্ষণ করুন</button>
+    </div>` : '<p class="muted">কোনো সারি পাওয়া যায়নি।</p>';
+}
+async function savePaste(){
+  const rows=pasteRows.filter(r=>Object.keys(r).some(k=>k!=='_error' && String(r[k]).trim()));
+  if(!rows.length) return toast('সংরক্ষণের মতো সারি নেই।');
+  const ep={booking:'/api/bookings/bulk', programme:'/api/programmes/bulk', yarn:'/api/yarn/bulk'}[pasteCtx];
+  try{
+    const r=await api(ep,{rows});
+    const failed=r.failed||r.errors||[];
+    if(failed.length){
+      failed.forEach(f=>{ const idx=f.index!=null? f.index : rows.findIndex(x=>x===f.row); if(pasteRows[idx]) pasteRows[idx]._error=f.reason||f.error||'সংরক্ষণ হয়নি'; });
+      renderPasteGrid(); toast(failed.length+'টি সারি সংরক্ষণ হয়নি — কারণ গ্রিডে দেখানো হয়েছে।');
+    } else {
+      toast(rows.length+'টি সারি সংরক্ষণ হয়েছে।',1);
+      $('pasteModal').classList.remove('open');
+      ({booking:renderBooking, programme:renderProgramme, yarn:renderYarn}[pasteCtx])();
+    }
+  }catch(e){ toast(e.message); }
+}
+
+/* ===== FILE / PHOTO UPLOAD + EXTRACT ===== */
+function uploadBoxHTML(entity){
+  return `<div class="upload-box" style="margin-top:16px">
+    <b>📎 ফাইল / ছবি যোগ করুন</b>
+    <p class="muted small">ছবি বা PDF/Excel দিলে লেখা পড়ে ফর্মে বসিয়ে দেওয়া হবে — আপনি যাচাই করে ঠিক করে তারপর সংরক্ষণ করবেন। কিছুই আপনা-আপনি সেভ হবে না।</p>
+    <div class="row" style="justify-content:center">
+      <button type="button" class="btn sm" onclick="pickFile('camera','${entity}')">📷 ছবি তুলুন</button>
+      <button type="button" class="btn sm" onclick="pickFile('gallery','${entity}')">🖼️ ছবি বাছুন</button>
+      <button type="button" class="btn sm ghost" onclick="pickFile('doc','${entity}')">📄 ফাইল আপলোড (PDF / Excel)</button>
+    </div>
+    <div id="upStatus_${entity}" class="muted small" style="margin-top:8px"></div>
+  </div>`;
+}
+function pickFile(mode, entity){
+  const inp=$('filePick');
+  inp.value='';
+  if(mode==='camera'){ inp.setAttribute('accept','image/*'); inp.setAttribute('capture','environment'); }
+  else if(mode==='gallery'){ inp.setAttribute('accept','image/*'); inp.removeAttribute('capture'); }
+  else { inp.setAttribute('accept','.pdf,.xls,.xlsx,.csv,application/pdf'); inp.removeAttribute('capture'); }
+  inp.onchange=()=>{ const f=inp.files[0]; if(f) handlePickedFile(f, entity); };
+  inp.click();
+}
+function readAsBase64(file){
+  return new Promise((res,rej)=>{ const r=new FileReader();
+    r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(file); });
+}
+async function handlePickedFile(file, entity){
+  const st=$('upStatus_'+entity); if(st) st.textContent='ফাইল পড়া হচ্ছে…';
+  const base64=await readAsBase64(file);
+  const pending={filename:file.name, mime:file.type||'application/octet-stream', base64};
+  if(entity==='booking') bkPendingFile=pending; else if(entity==='programme') prgPendingFile=pending; else yarnPendingFile=pending;
+  const isImg=file.type.startsWith('image/');
+  try{
+    const r=await api(isImg? '/api/extract/photo':'/api/extract/document', {filename:file.name, mime:pending.mime, base64});
+    if(r.noText){ if(st) st.innerHTML='<span class="danger-text">এই ফাইলের লেখা পড়া যায়নি, ছবি তুলে দিন।</span> ফাইলটি এন্ট্রির সাথে সংরক্ষণ করা হবে।'; return; }
+    if(st) st.textContent='লেখা পড়া হয়েছে — ফর্মে বসানো হয়েছে, যাচাই করে নিন।';
+    applyExtracted(r, entity);
+  }catch(e){ if(st) st.textContent='লেখা পড়া যায়নি: '+e.message+' — ফাইলটি তবুও এন্ট্রির সাথে সংরক্ষণ করা হবে।'; }
+}
+function applyExtracted(r, entity){
+  const head=r.header||{}; const set=(id,v)=>{ const el=$(id); if(el && v!=null && v!=='') el.value=v; };
+  if(entity==='booking'){
+    set('fBkNo',head.bookingNo); set('fBuyer',head.buyer); set('fStyle',head.style); set('fOrder',head.orderNo);
+    set('fJob',head.jobNo); set('fFile',head.fileNo); set('fItem',head.itemName); set('fQty',head.orderQty);
+    set('fShip',parseDateBn(head.shipmentDate)); set('fBkDate',parseDateBn(head.bookingDate)); set('fDeliv',parseDateBn(head.deliveryDate));
+    set('fMerch',head.merchandiser);
+    if(r.rows && r.rows.length){ bkParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:row.requiredKg||row.qty||''})); renderParts(); }
+  } else if(entity==='programme'){
+    Object.keys(head).forEach(k=>set('pf_'+k, /Date$/.test(k)? parseDateBn(head[k]) : head[k]));
+    if(r.rows && r.rows.length){ prgMode='standalone'; prgParts=r.rows.map(row=>({name:row.name||'',fabricType:row.fabricType||'',colour:row.colour||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:row.requiredKg||''})); renderPrgParts(); }
+  } else if(entity==='yarn'){
+    Object.keys(head).forEach(k=>set('yf_'+k, k==='date'? parseDateBn(head[k]) : head[k]));
+    if(r.rows && r.rows.length){ openPaste('yarn'); $('pasteText').value=''; pasteRows=r.rows.map(row=>{ const o={_error:''}; Object.keys(row).forEach(k=>o[k]=row[k]); return o; }); renderPasteGrid(); }
+  }
+}
+async function uploadPendingAttachment(entityType, entityId){
+  const p= entityType==='booking'? bkPendingFile : entityType==='programme'? prgPendingFile : yarnPendingFile;
+  if(!p) return;
+  await api('/api/attachments/upload',{entityType, entityId, filename:p.filename, mime:p.mime, base64:p.base64});
+}
+function renderAtts(list, entityType, entityId){
+  if(!list.length) return '<p class="muted">কোনো অ্যাটাচমেন্ট নেই।</p>';
+  return list.map(a=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+    <b>${esc(a.filename||'ফাইল')}</b> <span class="muted small">${esc(a.mime||'')}</span>
+    ${a.mime && a.mime.startsWith('image/')? `<img class="att-thumb" src="${API}/api/attachments/view?id=${a.id}&token=${encodeURIComponent(state.token)}" alt="">`:''}
+    <div class="row" style="margin-top:6px">
+      <button class="btn sm ghost" onclick="viewAtt('${a.id}')">খুলুন</button>
+      ${isGM()? '' : `<button class="btn sm danger" onclick="deleteAtt('${a.id}','${entityType}','${entityId}')">মুছুন</button>`}
+    </div></div>`).join('');
+}
+async function viewAtt(id){
+  try{ const r=await api('/api/attachments/view',{id});
+    if(r.url) window.open(r.url,'_blank');
+    else if(r.base64) { const w=window.open(''); w.document.write('<img style="max-width:100%" src="data:'+(r.mime||'image/png')+';base64,'+r.base64+'">'); }
+    else toast('ফাইল খোলা যায়নি।');
+  }catch(e){ toast(e.message); }
+}
+async function deleteAtt(id, entityType, entityId){
+  if(!confirm('এই ফাইলটি মুছে ফেলবেন?')) return;
+  try{ await api('/api/attachments/delete',{id}); toast('ফাইল মোছা হয়েছে।',1);
+    const atts=await api('/api/attachments/list',{entityType,entityId});
+    const el=$('attList'); if(el) el.innerHTML=renderAtts(atts.attachments||atts.items||[], entityType, entityId);
+  }catch(e){ toast(e.message); }
+}
+
+/* ===== INIT ===== */
+if('serviceWorker' in navigator){ window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
+boot();
+</script>
+</body>
+</html>
