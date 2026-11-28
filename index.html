@@ -1064,11 +1064,11 @@ function applyExtracted(r, entity){
     set('fJob',head.jobNo); set('fFile',head.fileNo); set('fItem',head.itemName); set('fQty',head.orderQty);
     set('fShip',parseDateBn(head.shipmentDate)); set('fBkDate',parseDateBn(head.bookingDate)); set('fDeliv',parseDateBn(head.deliveryDate));
     set('fMerch',head.merchandiser);
-    if(r.rows && r.rows.length){ bkParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:row.requiredKg||row.qty||''})); renderParts(); }
+    if(r.rows && r.rows.length){ bkParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric_type||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:(row.requiredKg??row.required_kg??row.qty??'') })); renderParts(); }
     return detected;
   } else if(entity==='programme'){
     Object.keys(head).forEach(k=>set('pf_'+k, /Date$/.test(k)? parseDateBn(head[k]) : head[k]));
-    if(r.rows && r.rows.length){ prgMode='standalone'; prgParts=r.rows.map(row=>({name:row.name||'',fabricType:row.fabricType||'',colour:row.colour||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:row.requiredKg||''})); renderPrgParts(); }
+    if(r.rows && r.rows.length){ prgMode='standalone'; prgParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric_type||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:(row.requiredKg??row.required_kg??row.qty??'') })); renderPrgParts(); }
   } else if(entity==='yarn'){
     Object.keys(head).forEach(k=>set('yf_'+k, k==='date'? parseDateBn(head[k]) : head[k]));
     if(r.rows && r.rows.length){ openPaste('yarn'); $('pasteText').value=''; pasteRows=r.rows.map(row=>{ const o={_error:''}; Object.keys(row).forEach(k=>o[k]=row[k]); return o; }); renderPasteGrid(); }
