@@ -96,6 +96,23 @@ th{background:#f4f6ea;font-weight:700}
 .danger-text{color:var(--red);font-weight:700}
 .kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-size:14px}
 .kv b{color:#475569;font-weight:600}
+/* ---- programme sheet (54684 print format) ---- */
+.sheet{font-size:14px;color:#111;background:#fff}
+.sheet h2{text-align:center;font-size:22px;margin:8px 0 2px}
+.sheet .sheet-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:8px}
+.sheet .sheet-head img{width:64px;border-radius:8px;flex:none}
+.sheet table{width:100%;border-collapse:collapse;margin-top:10px}
+.sheet th,.sheet td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}
+.sheet th{background:#f1f5f9}
+.sheet .kv2{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:10px;font-size:14px}
+.sheet .kv2 div b{color:#334155}
+@media print{
+  body{background:#fff!important}
+  #app,#loginScreen,.topbar{display:none!important}
+  .modal{position:static!important;background:none!important;display:block!important;padding:0!important;overflow:visible!important}
+  .modal .box{box-shadow:none!important;max-width:none!important;padding:0!important;margin:0!important}
+  .no-print{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -143,6 +160,7 @@ th{background:#f4f6ea;font-weight:700}
     <button class="nav-item" data-page="booking" onclick="go('booking')">📋 বুকিং</button>
     <button class="nav-item" data-page="programme" onclick="go('programme')">🧶 প্রোগ্রাম <span class="cnt hidden" id="progBadge"></span></button>
     <button class="nav-item" data-page="yarn" onclick="go('yarn')">🧵 ইয়ার্ন ডিমান্ড <span class="cnt hidden" id="yarnBadge"></span></button>
+    <button class="nav-item" data-page="knitcard" onclick="go('knitcard')">🗂️ নিট কার্ড</button>
     <button class="nav-item hidden" data-page="team" id="teamNav" onclick="go('team')">👥 টিম</button>
     <div class="side-user">
       <b id="sideUserName">—</b>
@@ -177,7 +195,7 @@ const ROLES = {gm:'GM',manager:'Manager',assistant_manager:'Assistant Manager',p
 const roleBn = r => ROLES[r] || r || '—';
 const isGM = () => state.me && state.me.role === 'gm';
 const isSS = () => state.me && state.me.role === 'sample_supervisor';
-let state = { me:null, token:localStorage.getItem('knit_token')||'', page:'dashboard', dash:null, bookings:[], programmes:[], yarn:[], team:[], machines:[], pinReg:[], feed:[] };
+let state = { me:null, token:localStorage.getItem('knit_token')||'', page:'dashboard', dash:null, bookings:[], programmes:[], yarn:[], team:[], machines:[], pinReg:[], feed:[], knitCards:[], fabricParams:[] };
 const $ = id => document.getElementById(id);
 const showErr = (el,msg)=>{ const e=$(el); e.textContent=msg; e.style.display='block'; setTimeout(()=>e.style.display='none',6000); };
 const showOk = (el,msg)=>{ const e=$(el); e.textContent=msg; e.style.display='block'; setTimeout(()=>e.style.display='none',5000); };
@@ -255,7 +273,7 @@ async function logout(){
 }
 
 /* ===== ROUTER / SHELL ===== */
-const TITLES={dashboard:'ড্যাশবোর্ড',booking:'বুকিং',programme:'প্রোগ্রাম',yarn:'ইয়ার্ন ডিমান্ড',team:'টিম'};
+const TITLES={dashboard:'ড্যাশবোর্ড',booking:'বুকিং',programme:'প্রোগ্রাম',yarn:'ইয়ার্ন ডিমান্ড',team:'টিম',knitcard:'নিট কার্ড'};
 function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
@@ -263,7 +281,7 @@ function go(page){
   state.page=page; closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
   $('pageTitle').textContent=TITLES[page]||'';
-  ({dashboard:renderDashboard, booking:renderBooking, programme:renderProgramme, yarn:renderYarn, team:renderTeam}[page]||renderDashboard)();
+  ({dashboard:renderDashboard, booking:renderBooking, programme:renderProgramme, yarn:renderYarn, team:renderTeam, knitcard:renderKnitCard}[page]||renderDashboard)();
 }
 async function refreshBadges(){
   try{ const y=await api('/api/yarn/list'); state.yarn=y.demands||y.items||y||[];
@@ -371,6 +389,7 @@ function renderBookingList(){
         <div class="progress"><div style="width:${pct}%"></div></div>
         <div class="row small"><span>উৎপাদন: <b>${fmtKg(prod)}</b> / ${fmtKg(req)} কেজি</span><span>বাকি: <b>${fmtKg(req-prod)}</b> কেজি</span>
         ${b.deliveryDate? `<span class="${overdue?'danger-text':''}">ডেলিভারি: ${esc(b.deliveryDate)} ${overdue?'⚠ তারিখ পার হয়ে গেছে':''}</span>`:''}</div>
+        ${(b.kind||'')==='sample' ? `<div class="row" style="margin-top:8px"><button class="btn sm" ${isGM()?'disabled':''} onclick="event.stopPropagation();programmeFromBooking('${b.id}')">🧶 Programme banan</button></div>` : ''}
       </div>`;
     }).join('');
   }).join('') : '<div class="card"><p class="muted">কোনো বুকিং নেই।</p></div>';
@@ -407,6 +426,7 @@ async function bookingDetail(id){
     <h3 style="margin-top:16px">অ্যাটাচমেন্ট</h3>
     <div id="attList">${renderAtts(atts.attachments||atts.items||[], 'booking', id)}</div>
     <div class="row" style="margin-top:10px">
+      ${b.kind==='sample' ? `<button class="btn sm" ${isGM()?'disabled':''} onclick="programmeFromBooking('${b.id}')">🧶 Programme banan</button>` : ''}
       <button class="btn sm" ${isGM()?'disabled':''} onclick="bookingForm('${b.id}')">✏️ এডিট করুন</button>
       <button class="btn sm danger" ${isGM()?'disabled':''} onclick="deleteBooking('${b.id}','${esc(b.bookingNo||'')}')">🗑️ মুছুন</button>
       <button class="btn sm ghost" onclick="closeModal()">বন্ধ করুন</button>
@@ -530,12 +550,16 @@ const PRG_FIELDS=[
  ['programQty','প্রোগ্রাম পরিমাণ'],['yarnRequisitionNo','ইয়ার্ন রিকুইজিশন নম্বর'],['lotNo','লট নম্বর'],['yarnDescription','ইয়ার্ন বিবরণ'],
  ['brand','ব্র্যান্ড'],['yarnColor','ইয়ার্ন কালার'],['requisitionQty','রিকুইজিশন পরিমাণ'],['garmentsColor','গার্মেন্টস কালার'],
  ['startDate','শুরুর তারিখ'],['endDate','শেষ তারিখ'],['feeder','ফিডার'],['batchNo','ব্যাচ নম্বর'],
- ['spandexStitchLength','স্প্যানডেক্স স্টিচ লেন্থ'],['attention','অ্যাটেনশন']];
+ ['spandexStitchLength','স্প্যানডেক্স স্টিচ লেন্থ'],['attention','অ্যাটেনশন'],
+ ['irCn','IR / CN'],['knittingPdo','নিটিং PDO'],['remarks','মন্তব্য (Remarks)'],['advice','অ্যাডভাইস (Advice)']];
 async function renderProgramme(){
   const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
   try{
     const r=await api('/api/programmes/list'); state.programmes=r.programmes||r.items||[];
     refreshBadges();
+    // Bookings are needed for the "booking list theke" dropdown — load them
+    // in the background so the dropdown is never empty on first visit.
+    if(!state.bookings.length){ api('/api/bookings/list').then(b=>{ state.bookings=b.bookings||b.items||[]; }).catch(()=>{}); }
     c.innerHTML = gmNote() + `
     <div class="tabs"><span style="flex:1"></span>
       <button class="btn sm" ${isGM()?'disabled':''} onclick="programmeForm()">+ নতুন প্রোগ্রাম</button>
@@ -552,9 +576,11 @@ function renderProgrammeList(){
       <div class="row" style="justify-content:space-between"><b>${esc(p.programNo||p.programmeNo||'')}</b>
       <span class="badge ${p.status==='running'?'b-green':p.status==='completed'?'b-blue':'b-grey'}">${p.status==='running'?'▶ চলমান প্রোগ্রাম':esc(p.status||'নতুন')}</span></div>
       <div class="muted">${esc(p.buyer||'')} · ${esc(p.styleRef||p.style||'')} · মেশিন ${esc(p.machineNo||'—')} · ${esc(p.programDate||'')}</div>
+      ${p.sourceKind==='sample' && p.sourceBookingNo? `<div class="small" style="margin-top:4px">📎 Sample Booking ${esc(p.sourceBookingNo)} theke</div>`:''}
       <div class="progress"><div style="width:${pct}%"></div></div>
       <div class="row small"><span>উৎপাদন: <b>${fmtKg(prod)}</b> / ${fmtKg(tgt)} কেজি</span><span>বাকি: <b>${fmtKg(tgt-prod)}</b> কেজি</span>
       <span>জব: ${esc(p.jobNo||'—')} · বুকিং: ${esc(p.bookingNo||'—')}</span></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm ghost" onclick="event.stopPropagation();programmeSheet('${p.id}')">🖨️ Sheet dekhun</button><button class="btn sm ghost" ${isGM()?'disabled':''} onclick="event.stopPropagation();openKnitCardFromProgramme('${p.id}')">🗂️ Knit Card banan</button></div>
     </div>`;
   }).join('') : '<div class="card"><p class="muted">কোনো প্রোগ্রাম নেই।</p></div>';
 }
@@ -564,6 +590,7 @@ async function programmeDetail(id){
   const tgt=Number(p.targetKg||p.programQty||0), prod=Number(p.producedKg||0);
   openModal(`
     <h2>প্রোগ্রাম ${esc(p.programNo||'')}</h2>
+    ${p.sourceKind==='sample' && p.sourceBookingNo? `<p class="small">📎 Sample Booking ${esc(p.sourceBookingNo)} theke banano</p>`:''}
     <h3 style="margin-top:10px">প্রোগ্রাম শিটের তথ্য</h3>
     <div class="kv">${PRG_FIELDS.map(([k,l])=> p[k]? `<b>${l}</b><span>${esc(p[k])}</span>`:'').join('')}
       <b>টার্গেট</b><span>${fmtKg(tgt)} কেজি</span><b>উৎপাদন</b><span>${fmtKg(prod)} কেজি</span>
@@ -579,6 +606,8 @@ async function programmeDetail(id){
     <div id="attList">${renderAtts(atts.attachments||atts.items||[], 'programme', id)}</div>
     <div class="row" style="margin-top:10px">
       <button class="btn sm" ${isGM()?'disabled':''} onclick="programmeForm('${p.id}')">✏️ এডিট করুন</button>
+      <button class="btn sm" ${isGM()?'disabled':''} onclick="openKnitCardFromProgramme('${p.id}')">🗂️ Knit Card banan</button>
+      <button class="btn sm ghost" onclick="programmeSheet('${p.id}')">🖨️ Sheet dekhun / Print</button>
       <button class="btn sm ghost" onclick="closeModal()">বন্ধ করুন</button>
     </div>`);
 }
@@ -588,24 +617,36 @@ async function logProgrammeProduction(pid){
   try{ await api('/api/programmes/log-production',{programmeId:pid, kg, logDate:date});
     toast('প্রোডাকশন লগ হয়েছে — বুকিংয়েও যোগ হয়েছে।',1); closeModal(); renderProgramme(); }catch(e){ toast(e.message); }
 }
-let prgPendingFile=null, prgEditId=null;
-function programmeForm(editId){
-  prgEditId=editId||null; prgPendingFile=null;
+let prgPendingFile=null, prgEditId=null, prgSourceBooking=null, prgYarnRows=[];
+function programmeForm(editId, fromBooking, keep){
+  if(!keep){ prgEditId=editId||null; prgPendingFile=null; }
+  // fromBooking: opened from a Sample Booking card/detail — the source is
+  // fixed to that booking, so the mode tabs are hidden. keep=true (tab
+  // switch) leaves the mode, the source and the typed yarn rows alone.
+  if(fromBooking){ prgSourceBooking=fromBooking; prgMode='fromBooking'; }
+  else if(!keep){ prgMode='booking'; prgSourceBooking=null; }
   const p=editId? state.programmes.find(x=>x.id===editId):null;
   prgParts = p? [{name:'',fabricType:p.fabrication||'',colour:p.garmentsColor||'',gsm:p.ggsm||'',dia:p.finishDia||'',requiredKg:p.targetKg||''}]
                : [{name:'Body',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''}];
+  if(!keep){
+    if(p && p.yarnRows && p.yarnRows.length) prgYarnRows=p.yarnRows.map(r=>({sl:r.sl,reqNo:r.reqNo||'',lotNo:r.lotNo||'',yarnDesc:r.yarnDesc||'',brand:r.brand||'',yarnColor:r.yarnColor||'',remarks:r.remarks||'',reqQty:r.reqQty||''}));
+    else if(p && (p.yarnReqNo || p.yarnDesc)) prgYarnRows=[{sl:1,reqNo:p.yarnReqNo||'',lotNo:p.lotNo||'',yarnDesc:p.yarnDesc||'',brand:p.brand||'',yarnColor:p.yarnColor||'',remarks:'',reqQty:p.reqQty||''}];
+    else prgYarnRows=[{sl:'',reqNo:'',lotNo:'',yarnDesc:'',brand:'',yarnColor:'',remarks:'',reqQty:''}];
+  }
   const val=k=> p? esc(p[k]||'') : '';
   openModal(`
     <h2>${p?'প্রোগ্রাম এডিট করুন':'নতুন প্রোগ্রাম'}</h2>${gmNote()}
-    <div class="tabs">
-      <button class="tab ${prgMode==='booking'?'active':''}" onclick="prgMode='booking';programmeForm(${editId? "'"+editId+"'":'null'})">বুকিং লিস্ট থেকে</button>
-      <button class="tab ${prgMode==='standalone'?'active':''}" onclick="prgMode='standalone';programmeForm(${editId? "'"+editId+"'":'null'})">শিট থেকে সরাসরি</button>
-    </div>
-    ${prgMode==='booking' && !p ? `<label>বুকিং বেছে নিন</label>
+    ${prgMode==='fromBooking' && prgSourceBooking ? `<div class="note">📎 Sample Booking <b>${esc(prgSourceBooking.bookingNo||'')}</b> theke Programme banano hocche — ${esc(prgSourceBooking.buyer||'')} · ${esc(prgSourceBooking.style||'')}. তথ্য যাচাই করে ঠিক করে তারপর সংরক্ষণ করুন।</div>`
+    : `<div class="tabs">
+      <button class="tab ${prgMode==='booking'?'active':''}" onclick="prgMode='booking';programmeForm(${editId? "'"+editId+"'":'null'},null,true)">বুকিং লিস্ট থেকে</button>
+      <button class="tab ${prgMode==='standalone'?'active':''}" onclick="prgMode='standalone';programmeForm(${editId? "'"+editId+"'":'null'},null,true)">শিট থেকে সরাসরি</button>
+    </div>`}
+    ${prgMode==='booking' && !p ? `<label>বুকিং বেছে নিন (শুধু Sample Booking)</label>
       <select id="fPrgBooking" onchange="fillFromBooking(this.value)">
         <option value="">— বুকিং বাছুন —</option>
-        ${state.bookings.map(b=>`<option value="${b.id}">${esc(b.bookingNo||'')} — ${esc(b.buyer||'')} · ${esc(b.style||'')}</option>`).join('')}
-      </select>`:''}
+        ${state.bookings.filter(b=>(b.kind||'')==='sample').map(b=>`<option value="${b.id}">${esc(b.bookingNo||'')} — ${esc(b.buyer||'')} · ${esc(b.style||'')}</option>`).join('')}
+      </select>
+      <p class="muted small">শুধু Sample Booking থেকে Programme banano jay — Bulk Booking theke hobe na।</p>`:''}
     <div class="grid2">
       ${PRG_FIELDS.map(([k,l])=>{
         const isDate=/Date$/.test(k); const isNum=['programQty','requisitionQty','ggsm','fgsm'].includes(k);
@@ -617,6 +658,10 @@ function programmeForm(editId){
       <div><label>স্ট্যাটাস</label><select id="pf_status">
         ${['new','running','completed','paused'].map(s=>`<option value="${s}" ${p&&p.status===s?'selected':''}>${{new:'নতুন',running:'চলমান',completed:'সম্পন্ন',paused:'বিরতি'}[s]}</option>`).join('')}</select></div>
     </div>
+    <h3 style="margin-top:16px">🧵 ইয়ার্ন টেবিল</h3>
+    <p class="muted small">শিটের ইয়ার্ন সারিগুলো এখানে লিখুন — Sheet দেখলে এই টেবিলটাই ছাপা হবে (মোটসহ)।</p>
+    <div id="prgYarnBox"></div>
+    <button class="btn sm ghost" onclick="prgYarnRows.push({sl:'',reqNo:'',lotNo:'',yarnDesc:'',brand:'',yarnColor:'',remarks:'',reqQty:''});renderPrgYarnRows()">+ আরেকটি ইয়ার্ন সারি</button>
     ${prgMode==='standalone' ? `<h3 style="margin-top:16px">শিটের বুকিং (সরাসরি)</h3>
       <div class="grid2">
         <div><label>শিট বুকিং নম্বর</label><input id="pf_standaloneBookingNo" value="${val('bookingNo')}"></div>
@@ -632,7 +677,49 @@ function programmeForm(editId){
       <button class="btn" ${isGM()?'disabled':''} onclick="saveProgramme()">সংরক্ষণ করুন</button>
       <button class="btn ghost" onclick="closeModal()">বাতিল</button>
     </div>`);
+  renderPrgYarnRows();
   if(prgMode==='standalone') renderPrgParts();
+  if(prgMode==='fromBooking' && prgSourceBooking) fillFromSampleBooking(prgSourceBooking);
+}
+function renderPrgYarnRows(){
+  const box=$('prgYarnBox'); if(!box) return;
+  box.innerHTML=prgYarnRows.map((r,i)=>`<div class="card" style="padding:12px;background:#f4f6ea"><div class="row" style="justify-content:space-between"><b>সারি ${i+1}</b>
+    <button class="btn sm danger" onclick="prgYarnRows.splice(${i},1);renderPrgYarnRows()">✕ সরান</button></div>
+    <div class="grid2">
+      <div><label>রিকুইজিশন নম্বর</label><input value="${esc(r.reqNo)}" onchange="prgYarnRows[${i}].reqNo=this.value"></div>
+      <div><label>লট নম্বর</label><input value="${esc(r.lotNo)}" onchange="prgYarnRows[${i}].lotNo=this.value"></div>
+      <div><label>ইয়ার্ন বিবরণ</label><input value="${esc(r.yarnDesc)}" onchange="prgYarnRows[${i}].yarnDesc=this.value"></div>
+      <div><label>ব্র্যান্ড</label><input value="${esc(r.brand)}" onchange="prgYarnRows[${i}].brand=this.value"></div>
+      <div><label>ইয়ার্ন কালার</label><input value="${esc(r.yarnColor)}" onchange="prgYarnRows[${i}].yarnColor=this.value"></div>
+      <div><label>মন্তব্য</label><input value="${esc(r.remarks)}" onchange="prgYarnRows[${i}].remarks=this.value"></div>
+      <div><label>রিকুইজিশন পরিমাণ (কেজি)</label><input inputmode="decimal" value="${esc(r.reqQty)}" onchange="prgYarnRows[${i}].reqQty=toEn(this.value)"></div>
+    </div></div>`).join('');
+}
+/* Per-Booking Programme: open a new programme pre-filled from a Sample Booking.
+   Bulk bookings never get here — no button is shown for them, and the server
+   refuses a Bulk link with a Bangla message if anyone tries via the API. */
+function programmeFromBooking(bookingId){
+  const b=state.bookings.find(x=>x.id===bookingId);
+  if(!b) return toast('Booking pawa jayni');
+  if((b.kind||'')!=='sample') return toast('Bulk Booking theke Programme banano jabe na — shudhu Sample Booking theke Programme banano jay');
+  programmeForm(null, b);
+}
+function fillFromSampleBooking(b){
+  const set=(k,v)=>{ const el=$('pf_'+k); if(el) el.value=v==null?'':v; };
+  set('bookingNo',b.bookingNo); set('jobNo',b.jobNo); set('fileNo',b.fileNo); set('buyer',b.buyer);
+  set('styleRef',b.style); set('orderNo',b.orderNo); set('shipmentDate',b.shipmentDate||b.deliveryDate);
+  set('programDate',b.bookingDate||todayISO()); set('attention',b.merchandiser);
+  const items=b.items||b.fabricParts||[];
+  const tot=items.reduce((s,it)=>s+(Number(it.requiredKg)||0),0);
+  const it=items[0];
+  if(it){
+    set('fabrication',it.fabricType||it.fabric); set('colourRange',it.colour||it.color);
+    if(Number(it.gsm)>0) set('ggsm',it.gsm);
+    if(Number(it.dia)>0) set('finishDia',it.dia);
+    set('garmentsColor',it.fabColor||it.colour||it.color);
+  }
+  if(tot>0){ set('targetKg',tot); set('programQty',tot); }
+  toast('Sample Booking থেকে তথ্য বসানো হয়েছে — যাচাই করে নিন।',1);
 }
 function renderPrgParts(){
   const box=$('prgPartsBox'); if(!box) return;
@@ -647,6 +734,7 @@ function renderPrgParts(){
 }
 function fillFromBooking(bid){
   const b=state.bookings.find(x=>x.id===bid); if(!b) return;
+  if((b.kind||'')!=='sample'){ toast('Bulk Booking theke Programme banano jabe na — shudhu Sample Booking theke Programme banano jay'); const el=$('fPrgBooking'); if(el) el.value=''; return; }
   const set=(k,v)=>{ const el=$('pf_'+k); if(el) el.value=v||''; };
   set('bookingNo',b.bookingNo); set('jobNo',b.jobNo); set('fileNo',b.fileNo); set('buyer',b.buyer);
   set('styleRef',b.style); set('orderNo',b.orderNo); set('shipmentDate',b.shipmentDate);
@@ -658,6 +746,24 @@ async function saveProgramme(){
   const programme={}; PRG_FIELDS.forEach(([k])=>{ const el=$('pf_'+k); if(el) programme[k]=el.value.trim(); });
   programme.targetKg=Number(toEn($('pf_targetKg').value))||Number(programme.programQty)||0;
   programme.shift=$('pf_shift').value; programme.status=$('pf_status').value;
+  // Yarn table rows (the sheet prints this table with its total). Keep the
+  // legacy first-row fields in sync so old readers still see row 1.
+  const yarnRows=prgYarnRows.map((r,i)=>({sl:i+1,reqNo:(r.reqNo||'').trim(),lotNo:(r.lotNo||'').trim(),yarnDesc:(r.yarnDesc||'').trim(),brand:(r.brand||'').trim(),yarnColor:(r.yarnColor||'').trim(),remarks:(r.remarks||'').trim(),reqQty:Number(toEn(r.reqQty))||0}))
+    .filter(r=>r.reqNo||r.lotNo||r.yarnDesc||r.brand||r.reqQty);
+  programme.yarnRows=yarnRows;
+  if(yarnRows.length){ const y0=yarnRows[0];
+    programme.yarnReqNo=programme.yarnReqNo||y0.reqNo; programme.lotNo=programme.lotNo||y0.lotNo;
+    programme.yarnDesc=programme.yarnDesc||y0.yarnDesc; programme.brand=programme.brand||y0.brand;
+    programme.yarnColor=programme.yarnColor||y0.yarnColor;
+    programme.reqQty=programme.reqQty||yarnRows.reduce((s,r)=>s+r.reqQty,0);
+  }
+  // Per-Booking Programme: link to the source Sample Booking. The server
+  // refuses the link if the booking is not a Sample Booking.
+  if(prgMode==='fromBooking' && prgSourceBooking){
+    programme.bookingId=prgSourceBooking.id;
+    programme.sourceBookingNo=prgSourceBooking.bookingNo;
+    programme.sourceKind='sample';
+  }
   if(prgMode==='standalone'){
     programme.standaloneBooking={ bookingNo:$('pf_standaloneBookingNo').value.trim(), buyer:$('pf_standaloneBuyer').value.trim(),
       style:$('pf_standaloneStyle').value.trim(), orderNo:$('pf_standaloneOrder').value.trim(), items:prgParts };
@@ -674,6 +780,283 @@ async function saveProgramme(){
     if(prgPendingFile && savedId) await uploadPendingAttachment('programme', savedId);
     toast('প্রোগ্রাম সংরক্ষণ হয়েছে।',1); closeModal(); renderProgramme();
   }catch(e){ toast(e.message); }
+}
+
+/* ===== PROGRAMME SHEET VIEW (exact 54684 "Knitting Program-In-house" format) ===== */
+const fmtDateSheet = iso => { const s=String(iso||''); const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m? m[3]+'-'+m[2]+'-'+m[1] : s; };
+const fmtKg2 = n => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function programmeSheet(id){
+  const p=state.programmes.find(x=>x.id===id); if(!p) return;
+  const rows=p.yarnRows||[];
+  const tot=rows.reduce((s,r)=>s+(Number(r.reqQty)||0),0);
+  const f=v=>{ const s=String(v==null?'':v); return s===''?'':esc(s); };
+  const fd=v=>{ const s=fmtDateSheet(v); return s===''?'':esc(s); };
+  openModal(`
+  <div id="sheetWrap" class="sheet">
+    <div class="sheet-head">
+      <div style="display:flex;gap:10px;align-items:center">
+        <img src="logo.jpg" alt="Chaity Group">
+        <div><b style="font-size:19px">Chaity Composite Ltd.</b><br>
+        <span class="small">Plot No: Chotto Shilmondi, Level No: Tripurdi, Road No: Sonargaon, Narayangonj</span><br>
+        <span class="small">Email Address: Info.chaity.com &nbsp; Website No: www.chaity.com</span></div>
+      </div>
+      <div style="text-align:right;white-space:nowrap">
+        <div><b>Program No :</b> ${f(p.programNo)}</div>
+        <div><b>Program Date :</b> ${fd(p.programDate)}</div>
+        <div><b>Job No :</b> ${f(p.jobNo)}</div>
+      </div>
+    </div>
+    <h2>Knitting Program-In-house</h2>
+    ${p.sourceKind==='sample' && p.sourceBookingNo? `<p style="text-align:center" class="small">📎 Sample Booking ${esc(p.sourceBookingNo)} theke banano</p>`:''}
+    <div class="kv2">
+      <div><b>To:</b> ${f(p.fabrication)}</div>
+      <div><b>Fabrication &amp; FGSM:</b> ${f(p.fgsm)}</div>
+      <div><b>Buyer Name:</b> ${f(p.buyer)}</div>
+      <div><b>Booking No:</b> ${f(p.bookingNo)}</div>
+      <div><b>Style Ref:</b> ${f(p.styleRef)}</div>
+      <div><b>Knitting Location:</b> ${f(p.location)}</div>
+      <div><b>Order No:</b> ${f(p.orderNo)}</div>
+      <div><b>Knitting Floor:</b> ${f(p.floorUnit)}</div>
+      <div><b>Machine No:</b> ${f(p.machineNo)}</div>
+      <div><b>Fabric Type:</b> ${f(p.fabrication)}</div>
+      <div><b>File No:</b> ${f(p.fileNo)}</div>
+      <div><b>IR/CN:</b> ${f(p.irCn)}</div>
+      <div><b>Shipment Date:</b> ${f(p.shipmentDate)}</div>
+      <div><b>Knitting PDO:</b> ${f(p.knittingPdo)}</div>
+      <div><b>Remarks:</b> ${f(p.remarks)}</div>
+      <div><b>Attention:</b> ${f(p.attention)}</div>
+    </div>
+    <table>
+      <tr><th>SL</th><th>Requisition No</th><th>Lot No</th><th>Yarn Description</th><th>Brand</th><th>Yarn Color</th><th>Remarks</th><th>Requisition Qnty</th></tr>
+      ${rows.length? rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.reqNo||'')}</td><td>${esc(r.lotNo||'')}</td><td>${esc(r.yarnDesc||'')}</td><td>${esc(r.brand||'')}</td><td>${esc(r.yarnColor||'')}</td><td>${esc(r.remarks||'')}</td><td style="text-align:right">${fmtKg2(r.reqQty)}</td></tr>`).join('')
+        : `<tr><td colspan="8" class="muted" style="text-align:center">ইয়ার্ন সারি যোগ করা হয়নি।</td></tr>`}
+      <tr><td colspan="7" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>${fmtKg2(tot)}</b></td></tr>
+    </table>
+    <div class="kv2" style="margin-top:12px">
+      <div><b>Colour Range:</b> ${f(p.colourRange)}</div>
+      <div><b>GGSM OR S/L:</b> ${f(p.ggsm)}</div>
+      <div><b>FGSM:</b> ${f(p.fgsm)}</div>
+      <div><b>Finish Dia:</b> ${f(p.finishDia)}</div>
+      <div><b>Machine Dia &amp; Gauge:</b> ${f(p.machineDiaGauge)}</div>
+      <div><b>Feeder:</b> ${f(p.feeder)}</div>
+      <div><b>Batch No:</b> ${f(p.batchNo)}</div>
+      <div><b>Remarks:</b> ${f(p.remarks)}</div>
+      <div><b>Finish Dia [Plan Wise]:</b> ${f(p.finishDia)}</div>
+      <div><b>Spandex Stitch Length:</b> ${f(p.spandexStitch)}</div>
+      <div><b>Start Date:</b> ${fd(p.startDate)}</div>
+      <div><b>Program Qnty:</b> <b>${fmtKg2(p.programQty)}</b></div>
+      <div><b>Garments Color:</b> ${f(p.garmentsColor)}</div>
+      <div><b>End Date:</b> ${fd(p.endDate)}</div>
+      <div><b>Advice:</b> ${f(p.advice)}</div>
+    </div>
+    <p style="margin-top:14px;font-size:13px"><b>Note: This is Software Generated Copy, Signature is not Required.</b></p>
+  </div>
+  <div class="row no-print" style="margin-top:14px">
+    <button class="btn" onclick="window.print()">🖨️ Print korun</button>
+    <button class="btn ghost" onclick="closeModal()">বন্ধ করুন</button>
+  </div>`);
+}
+
+/* ===== KNIT CARD ===== */
+// Per-fabric parameters: Sir readies one set per fabric (saved once, reused);
+// a Knit Card auto-fills from the fabric's parameters + the Programme's
+// order data (Buyer, Order/CCL, Style, Order QTY, Date, REF ERP).
+const KC_FIELDS=[['refErp','REF. ERP'],['cardDate','তারিখ (DATE)'],['mcNo','M/C No.'],['mcDiaGauge','M/C Dia & Gauge'],['finishGsm','Finish GSM'],['buyer','Buyer'],['colour','Colour'],['orderCcl','Order/CCL'],['finishDia','Finish Dia'],['fabricType','Fabric Type'],['style','Style'],['orderQty','Order QTY (কেজি)'],['yarnCount','Yarn Count'],['stitchLength','Stitch Length / G.GSM'],['brandLot','Brand & Lot'],['fabricProcess','Fabric Process'],['composition','Composition'],['gGsm','G/G.S.M'],['rdGsm','R&D G/S.M'],['lycraCm','LYCRA CM'],['rdLycraCm','R&D LYCRA CM'],['greyDia','GREY DIA'],['rdGreyDia','R&D GREY DIA'],['remarks','REMARKS']];
+const FP_FIELDS=[['fabricType','Fabric Type'],['mcDiaGauge','M/C Dia & Gauge'],['finishGsm','Finish GSM'],['colour','Colour'],['yarnCount','Yarn Count'],['brandLot','Brand & Lot'],['stitchLength','Stitch Length / G.GSM'],['composition','Composition'],['gGsm','G/G.S.M'],['lycraCm','LYCRA CM'],['greyDia','GREY DIA'],['finishDia','Finish Dia'],['fabricProcess','Fabric Process'],['rdGsm','R&D G/S.M'],['rdLycraCm','R&D LYCRA CM'],['rdGreyDia','R&D GREY DIA'],['remarks','REMARKS']];
+let kcTab='cards', kcEditId=null, kcBookingId='';
+const fmtDateShort = iso => { const s=String(iso||''); const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m? m[3]+'-'+m[2]+'-'+m[1].slice(2) : s; };
+const kcNum = v => { const n=Number(v); return (v==null||v===''||n===0)? '' : String(v); };
+
+async function renderKnitCard(){
+  const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
+  try{
+    const [kc,fp]=await Promise.all([api('/api/knit-cards/list'), api('/api/fabric-params/list')]);
+    state.knitCards=kc.knitCards||kc.items||[]; state.fabricParams=fp.fabricParams||fp.items||[];
+    if(!state.programmes.length){ api('/api/programmes/list').then(p=>{ state.programmes=p.programmes||p.items||[]; }).catch(()=>{}); }
+    c.innerHTML = gmNote() + `
+    <div class="tabs">
+      <button class="btn sm ${kcTab==='cards'?'':'ghost'}" onclick="kcTab='cards';renderKnitCard()">🗂️ নিট কার্ড</button>
+      <button class="btn sm ${kcTab==='params'?'':'ghost'}" onclick="kcTab='params';renderKnitCard()">🧵 ফেব্রিক প্যারামিটার</button>
+      <span style="flex:1"></span>
+      ${kcTab==='cards'? `<button class="btn sm" ${isGM()?'disabled':''} onclick="knitCardForm()">+ নতুন নিট কার্ড</button>` : `<button class="btn sm" ${isGM()?'disabled':''} onclick="fabricParamForm()">+ নতুন প্যারামিটার</button>`}
+    </div>
+    <p class="muted small">${kcTab==='cards' ? 'Programme থেকে নিট কার্ড বানান — Fabric বাছলেই ওই Fabric-এর ready করা প্যারামিটার দিয়ে কার্ড ভরে যাবে।' : 'প্রতিটা Fabric-এর প্যারামিটার একবার save করুন — পরে কার্ড বানাতে আর লিখতে হবে না। একই Fabric আবার save করলে আগেরটা বদলে যাবে।'}</p>
+    <div id="kcList"></div>`;
+    kcTab==='cards'? renderKnitCardList() : renderFabricParams();
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+function renderKnitCardList(){
+  const el=$('kcList'); if(!el) return;
+  el.innerHTML = state.knitCards.length? state.knitCards.map(c=>`
+    <div class="card" onclick="knitCardDetail('${c.id}')" style="cursor:pointer">
+      <div class="row" style="justify-content:space-between"><b>${esc(c.number||'')}</b><span class="muted small">${esc(fmtDateSheet(c.cardDate)||'')}</span></div>
+      <div class="muted">${esc(c.buyer||'')} · ${esc(c.fabricType||'')} · মেশিন ${esc(c.mcNo||'—')} · ${esc(c.mcDiaGauge||'')}</div>
+      <div class="row small"><span>REF. ERP: <b>${esc(c.refErp||'—')}</b></span><span>Order/CCL: ${esc(c.orderCcl||'—')}</span><span>Order QTY: <b>${fmtKg(c.orderQty||0)}</b> কেজি</span></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm ghost" onclick="event.stopPropagation();knitCardSheet('${c.id}')">🖨️ Sheet dekhun</button></div>
+    </div>`).join('') : '<div class="card"><p class="muted">কোনো নিট কার্ড নেই। Programme থেকে “Knit Card banan” চাপুন, অথবা উপরে “+ নতুন নিট কার্ড” দিয়ে বানান।</p></div>';
+}
+function renderFabricParams(){
+  const el=$('kcList'); if(!el) return;
+  el.innerHTML = state.fabricParams.length? state.fabricParams.map(f=>`
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><b>${esc(f.fabricType||'')}</b>
+      <span class="row"><button class="btn sm" ${isGM()?'disabled':''} onclick="fabricParamForm('${f.id}')">✏️ এডিট</button>
+      <button class="btn sm danger" ${isGM()?'disabled':''} onclick="deleteFabricParam('${f.id}')">🗑️ মুছুন</button></span></div>
+      <div class="muted small">M/C Dia &amp; Gauge: ${esc(f.mcDiaGauge||'—')} · Finish GSM: ${esc(kcNum(f.finishGsm))} · Colour: ${esc(f.colour||'—')} · Yarn Count: ${esc(f.yarnCount||'—')} · Stitch Length: ${esc(kcNum(f.stitchLength))} · Brand &amp; Lot: ${esc(f.brandLot||'—')}</div>
+      <div class="muted small">Composition: ${esc(f.composition||'—')} · G/G.S.M: ${esc(kcNum(f.gGsm))} · LYCRA CM: ${esc(kcNum(f.lycraCm))} · GREY DIA: ${esc(kcNum(f.greyDia))} · Finish Dia: ${esc(kcNum(f.finishDia))} · Fabric Process: ${esc(f.fabricProcess||'—')}</div>
+    </div>`).join('') : '<div class="card"><p class="muted">কোনো ফেব্রিক প্যারামিটার save করা হয়নি। “+ নতুন প্যারামিটার” দিয়ে প্রথম Fabric-এর প্যারামিটার লিখুন।</p></div>';
+}
+function fabricParamForm(editId){
+  const f=editId? state.fabricParams.find(x=>x.id===editId):null;
+  const val=k=> f? (f[k]??'') : '';
+  openModal(`
+    <h2>${f? 'ফেব্রিক প্যারামিটার এডিট করুন':'নতুন ফেব্রিক প্যারামিটার'}</h2>
+    <p class="muted small">এই Fabric-এর জন্য প্যারামিটার একবার save করুন — পরে এই Fabric-এর কার্ড বানাতে এগুলো নিজে থেকে বসে যাবে।</p>
+    <div class="grid2">${FP_FIELDS.map(([k,l])=>`<div><label>${l}</label><input id="fp_${k}" value="${esc(val(k))}" ${k==='fabricType'?'placeholder="যেমন: S/J"':''}></div>`).join('')}</div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" onclick="saveFabricParam('${editId||''}')">💾 Save করুন</button>
+      <button class="btn ghost" onclick="closeModal()">বাতিল</button>
+    </div>`);
+}
+async function saveFabricParam(editId){
+  const fp={}; FP_FIELDS.forEach(([k])=>{ const el=$('fp_'+k); fp[k]=el? el.value.trim():''; });
+  if(!fp.fabricType) return toast('Fabric Type লিখুন।');
+  try{
+    const r=await api('/api/fabric-params/save',{fabricParam:fp});
+    toast('ফেব্রিক প্যারামিটার save হয়েছে।',1); closeModal(); renderKnitCard();
+  }catch(e){ toast(e.message); }
+}
+async function deleteFabricParam(id){
+  if(!confirm('এই Fabric-এর প্যারামিটার মুছে ফেলবেন?')) return;
+  try{ await api('/api/fabric-params/delete',{id}); toast('প্যারামিটার মোছা হয়েছে।',1); renderKnitCard(); }catch(e){ toast(e.message); }
+}
+function openKnitCardFromProgramme(programmeId){
+  if(state.page!=='knitcard') go('knitcard');
+  knitCardForm(programmeId);
+}
+async function knitCardForm(programmeId, editId){
+  if(!state.programmes.length){ try{ const p=await api('/api/programmes/list'); state.programmes=p.programmes||p.items||[]; }catch{} }
+  if(!state.fabricParams.length){ try{ const fp=await api('/api/fabric-params/list'); state.fabricParams=fp.fabricParams||fp.items||[]; }catch{} }
+  const card=editId? state.knitCards.find(x=>x.id===editId):null;
+  kcEditId=editId||null; kcBookingId=card? (card.bookingId||'') : '';
+  const selProg=card? (card.programmeId||'') : (programmeId||'');
+  const progOpts=state.programmes.map(p=>`<option value="${p.id}" ${p.id===selProg?'selected':''}>${esc(p.programNo||'')} — ${esc(p.buyer||'')} · মেশিন ${esc(p.machineNo||'—')}</option>`).join('');
+  const fabOpts=()=>{ const prg=state.programmes.find(p=>p.id===($('kc_programmeId')? $('kc_programmeId').value : selProg));
+    const names=[...new Set([...state.fabricParams.map(f=>f.fabricType), ...(prg&&prg.fabrication? [prg.fabrication]:[]), ...(card&&card.fabricType? [card.fabricType]:[])])].filter(Boolean);
+    const cur=card? card.fabricType : '';
+    return `<option value="">— Fabric বাছুন —</option>` + names.map(n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}</option>`).join(''); };
+  const val=k=> card? (card[k]??'') : '';
+  openModal(`
+    <h2>${card? 'নিট কার্ড এডিট করুন ('+esc(card.number||'')+')':'নতুন নিট কার্ড'}</h2>
+    <p class="muted small">Programme আর Fabric বাছলেই কার্ড নিজে থেকে ভরে যাবে — তারপর দেখে ঠিক করে Save করুন।</p>
+    <div class="grid2">
+      <div><label>Programme</label><select id="kc_programmeId" onchange="refreshKcFabricOptions();autoFillKnitCard()"><option value="">— Programme বাছুন —</option>${progOpts}</select></div>
+      <div><label>Fabric (প্যারামিটার আছে এমন)</label><select id="kc_fabricType" onchange="autoFillKnitCard()">${fabOpts()}</select></div>
+    </div>
+    <div class="grid2" style="margin-top:10px">${KC_FIELDS.filter(([k])=>k!=='fabricType').map(([k,l])=>`<div><label>${l}</label><input id="kc_${k}" type="${k==='cardDate'?'date':'text'}" value="${esc(val(k))}"></div>`).join('')}</div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn ghost" onclick="autoFillKnitCard()">🔄 Auto-generate</button>
+      <button class="btn" onclick="saveKnitCard()">💾 Save করুন</button>
+      <button class="btn ghost" onclick="closeModal()">বাতিল</button>
+    </div>`);
+  if(selProg) autoFillKnitCard();
+}
+function refreshKcFabricOptions(){
+  const sel=$('kc_fabricType'); if(!sel) return;
+  const cur=sel.value;
+  const prg=state.programmes.find(p=>p.id===($('kc_programmeId')? $('kc_programmeId').value : ''));
+  const names=[...new Set([...state.fabricParams.map(f=>f.fabricType), ...(prg&&prg.fabrication? [prg.fabrication]:[])])].filter(Boolean);
+  sel.innerHTML=`<option value="">— Fabric বাছুন —</option>` + names.map(n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+}
+async function autoFillKnitCard(){
+  const pid=$('kc_programmeId')? $('kc_programmeId').value : '';
+  const fab=$('kc_fabricType')? $('kc_fabricType').value : '';
+  if(!pid && !fab) return toast('আগে Programme বা Fabric বাছুন।');
+  try{
+    const r=await api('/api/knit-cards/generate',{programmeId:pid, fabricType:fab});
+    const c=r.card||{};
+    kcBookingId=c.bookingId||kcBookingId;
+    const set=(k,v)=>{ const el=$('kc_'+k); if(el && v!=null && v!=='') el.value=v; };
+    KC_FIELDS.forEach(([k])=>{ if(k==='fabricType') return; set(k, c[k]); });
+    if(c.fabricType){ const sel=$('kc_fabricType'); if(sel && ![...sel.options].some(o=>o.value===c.fabricType)){ const o=document.createElement('option'); o.value=c.fabricType; o.textContent=c.fabricType; sel.appendChild(o); } sel.value=c.fabricType; }
+    toast(r.fromParams? '✅ ফেব্রিক প্যারামিটার + Programme দিয়ে কার্ড ভরা হয়েছে।' : (r.fromProgramme? 'Programme থেকে ভরা হয়েছে — এই Fabric-এর প্যারামিটার নেই, হাতে লিখুন।' : 'কার্ড ভরা হয়েছে।'),1);
+  }catch(e){ toast(e.message); }
+}
+async function saveKnitCard(){
+  const card={}; KC_FIELDS.forEach(([k])=>{ const el=$('kc_'+k); card[k]=el? el.value.trim():''; });
+  card.fabricType=$('kc_fabricType')? $('kc_fabricType').value : card.fabricType;
+  card.programmeId=$('kc_programmeId')? $('kc_programmeId').value : '';
+  card.bookingId=kcBookingId||'';
+  if(!card.programmeId && !kcEditId) return toast('Programme বাছুন।');
+  try{
+    if(kcEditId){ card.id=kcEditId; await api('/api/knit-cards/update',{knitCard:card}); }
+    else await api('/api/knit-cards/create',{knitCard:card});
+    toast('নিট কার্ড save হয়েছে।',1); closeModal(); renderKnitCard();
+  }catch(e){ toast(e.message); }
+}
+async function knitCardDetail(id){
+  const c=state.knitCards.find(x=>x.id===id); if(!c) return;
+  openModal(`
+    <h2>নিট কার্ড ${esc(c.number||'')}</h2>
+    <p class="small muted">REF. ERP: ${esc(c.refErp||'—')} · তারিখ: ${esc(fmtDateSheet(c.cardDate)||'—')}</p>
+    <div class="kv">${KC_FIELDS.map(([k,l])=> c[k]||c[k]===0? `<b>${l}</b><span>${esc(c[k])}</span>`:'').join('')}</div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" onclick="knitCardSheet('${c.id}')">🖨️ Sheet dekhun / Print</button>
+      <button class="btn sm" ${isGM()?'disabled':''} onclick="knitCardForm(null,'${c.id}')">✏️ এডিট করুন</button>
+      <button class="btn sm danger" ${isGM()?'disabled':''} onclick="deleteKnitCard('${c.id}')">🗑️ মুছুন</button>
+      <button class="btn sm ghost" onclick="closeModal()">বন্ধ করুন</button>
+    </div>`);
+}
+async function deleteKnitCard(id){
+  if(!confirm('এই নিট কার্ডটি মুছে ফেলবেন?')) return;
+  try{ await api('/api/knit-cards/delete',{id}); toast('নিট কার্ড মোছা হয়েছে।',1); closeModal(); renderKnitCard(); }catch(e){ toast(e.message); }
+}
+/* Knit Card sheet — the exact format of the real card photo:
+   Chaity Knit Composite Limited header, REF. ERP / DATE, KNIT CARD title,
+   paired label/value rows, three signature lines at the bottom. */
+function knitCardSheet(id){
+  const c=state.knitCards.find(x=>x.id===id); if(!c) return;
+  const f=v=>{ const s=String(v==null?'':v); return s===''?'':esc(s); };
+  const row=(l1,v1,l2,v2)=>`<tr><td><b>${l1}</b></td><td>${v1}</td><td><b>${l2}</b></td><td>${v2}</td></tr>`;
+  openModal(`
+  <div id="sheetWrap" class="sheet">
+    <div style="text-align:center">
+      <div style="display:flex;gap:10px;align-items:center;justify-content:center">
+        <img src="logo.jpg" alt="Chaity Group" style="width:56px;border-radius:8px">
+        <div style="text-align:left"><b style="font-size:21px">Chaity Knit Composite Limited</b><br>
+        <span class="small">(100% Export Oriented Composite Knit Garments)</span><br>
+        <span class="small">Corporate Office : House # 08, Road # 13, Sector # 03, Uttara, Dhaka-1230</span><br>
+        <span class="small">Factory : Tripurdi, Sonargaon, Narayangonj.</span></div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:12px"><span><b>REF. ERP :</b> ${f(c.refErp)}</span><span><b>DATE :</b> ${f(fmtDateShort(c.cardDate))}</span></div>
+    <h2 style="text-decoration:underline">KNIT CARD</h2>
+    <table>
+      ${row('M/C No.', f(c.mcNo), 'Finish GSM', f(kcNum(c.finishGsm)))}
+      ${row('M/C Dia & Gauge', f(c.mcDiaGauge), 'Colour', f(c.colour))}
+      ${row('Buyer', f(c.buyer), 'Finish Dia', f(kcNum(c.finishDia)))}
+      ${row('Order/ CCL', f(c.orderCcl), 'Style', f(c.style))}
+      ${row('Fabric Type', f(c.fabricType), 'Order QTY', f(kcNum(c.orderQty)))}
+      <tr><td style="height:64px;vertical-align:middle"><b>Yarn Count</b></td><td style="height:64px;vertical-align:middle">${f(c.yarnCount)}</td><td style="height:64px;vertical-align:middle"><b>Stitch Length/ G.GSM</b></td><td style="height:64px;vertical-align:middle">${f(kcNum(c.stitchLength))}</td></tr>
+      <tr><td><b>Brand &amp; Lot</b></td><td>${f(c.brandLot)}</td><td rowspan="2" style="height:48px;vertical-align:middle"><b>Fabric Process</b></td><td rowspan="2" style="height:48px;vertical-align:middle">${f(c.fabricProcess)}</td></tr>
+      <tr><td><b>Composition</b></td><td>${f(c.composition)}</td></tr>
+      ${row('G/G.S.M', f(kcNum(c.gGsm)), 'R&D G/S.M', f(kcNum(c.rdGsm)))}
+      ${row('LYCRA CM', f(kcNum(c.lycraCm)), 'R&D LYCRA CM', f(kcNum(c.rdLycraCm)))}
+      ${row('GREY DIA', f(kcNum(c.greyDia)), 'R&D GREY DIA', f(kcNum(c.rdGreyDia)))}
+      <tr><td><b>REMARKS</b></td><td colspan="3">${f(c.remarks)}</td></tr>
+    </table>
+    <table style="margin-top:30px">
+      <tr>
+        <td style="border:none;text-align:center"><div style="border-top:1px solid #111;padding-top:4px">Supervisor</div></td>
+        <td style="border:none;text-align:center"><div style="border-top:1px solid #111;padding-top:4px">Fitterman/ Master</div></td>
+        <td style="border:none;text-align:center"><div style="border-top:1px solid #111;padding-top:4px">Floor Incharge/ Production Officer</div></td>
+      </tr>
+    </table>
+  </div>
+  <div class="row no-print" style="margin-top:14px">
+    <button class="btn" onclick="window.print()">🖨️ Print korun</button>
+    <button class="btn ghost" onclick="closeModal()">বন্ধ করুন</button>
+  </div>`);
 }
 
 /* ===== YARN DEMAND ===== */
@@ -1153,6 +1536,10 @@ function applyExtracted(r, entity){
   } else if(entity==='programme'){
     Object.keys(head).forEach(k=>set('pf_'+k, /Date$/.test(k)? parseDateBn(head[k]) : head[k]));
     if(r.rows && r.rows.length){ prgMode='standalone'; prgParts=r.rows.map(row=>({name:row.name||row.part||'',fabricType:row.fabricType||row.fabric_type||row.fabric||'',colour:row.colour||row.color||'',gsm:row.gsm||'',dia:row.dia||'',requiredKg:(row.requiredKg||row.required_kg||row.qty||'') })); renderPrgParts(); }
+    // Yarn table -> the yarn editor (grid reader returns the full table;
+    // the text reader only gives the first row's fields in the header).
+    if(r.yarnRows && r.yarnRows.length){ prgYarnRows=r.yarnRows.map((row,i)=>({sl:i+1,reqNo:row.reqNo||'',lotNo:row.lotNo||row.lot||'',yarnDesc:row.yarnDesc||'',brand:row.brand||'',yarnColor:row.yarnColor||row.color||'',remarks:row.remarks||'',reqQty:row.reqQty??row.qty??''})); renderPrgYarnRows(); }
+    else if(head && (head.yarnReqNo || head.yarnDesc)){ prgYarnRows=[{sl:1,reqNo:head.yarnReqNo||'',lotNo:head.lotNo||'',yarnDesc:head.yarnDesc||'',brand:head.brand||'',yarnColor:head.yarnColor||'',remarks:'',reqQty:head.reqQty||''}]; renderPrgYarnRows(); }
   } else if(entity==='yarn'){
     Object.keys(head).forEach(k=>set('yf_'+k, k==='date'? parseDateBn(head[k]) : head[k]));
     if(r.rows && r.rows.length){ openPaste('yarn'); $('pasteText').value=''; pasteRows=r.rows.map(row=>{ const o={_error:''}; Object.keys(row).forEach(k=>o[k]=row[k]); return o; }); renderPasteGrid(); }
