@@ -568,21 +568,86 @@ async function renderProgramme(){
     renderProgrammeList();
   }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
+// Programme list table — Sir's exact columns, in this order:
+// SL, Buyer, Booking No, Style, Program No, Start Date, Fabric Type,
+// Yarn Count, Yarn Lot, M/C Dia, F/Dia, F/Gsm, Stitch Length, Color,
+// Booking Qty, Program Qty, Knitting Production Qty.
+// The old card list is replaced by this table; the detail modal (Sheet,
+// Edit, Knit Card buttons) is unchanged and opens on row click.
+const PRG_TABLE_COLS=['SL','Buyer','Booking No','Style','Program No','Start Date','Fabric Type','Yarn Count','Yarn Lot','M/C Dia','F/Dia','F/Gsm','Stitch Length','Color','Booking Qty','Program Qty','Knitting Production Qty'];
+// Yarn Count is the leading count token of the yarn description
+// ("40/1 100% Org Ctn" -> "40/1", "20/D Spandex" -> "20/D", "24's Ctn" -> "24's").
+function prgYarnCountOf(desc){
+  const m=String(desc||'').trim().match(/^(\d+\s*\/\s*\S+|\d+'?s)/);
+  return m? m[1].replace(/\s+/g,'') : '';
+}
+function prgYarnCounts(p){
+  const vals=(p.yarnRows||[]).map(r=>prgYarnCountOf(r.yarnDesc)).filter(Boolean);
+  if(vals.length) return vals.join(' + ');
+  return prgYarnCountOf(p.yarnDesc);
+}
+function prgYarnLots(p){
+  const vals=(p.yarnRows||[]).map(r=>r.lotNo||'').filter(Boolean);
+  if(vals.length) return vals.join(' + ');
+  return p.lotNo||'';
+}
+// M/C Dia is the dia part of "Dia x Gauge" ("30X28" -> "30", "20x24" -> "20").
+function prgMcDia(p){
+  const s=String(p.machineDiaGauge||'').trim();
+  const m=s.match(/^(\d+(?:\.\d+)?)/);
+  return m? m[1] : s;
+}
+// Stitch Length: the Spandex Stitch Length field when set; otherwise the
+// GGSM OR S/L value — on these sheets the stitch length IS that number
+// (54684: GGSM OR S/L 2.80). Guard: the same ggsm field is also filled
+// with fabric GSM from bookings (e.g. 260), which is NOT a stitch length,
+// so only a small value (< 10, stitch lengths run ~2-4) falls back.
+function prgStitchLength(p){
+  if(p.spandexStitch) return String(p.spandexStitch);
+  const g=Number(p.ggsm||0);
+  return (g>0 && g<10)? String(g) : '';
+}
+// One row of the table as 17 plain strings, in PRG_TABLE_COLS order.
+// Missing values come back '' (the table shows them blank), never a
+// wrong number. Dates use fmtDateSheet, the format the app already uses.
+function programmeRowCells(p,i){
+  const bq=Number(p.bookingQty||0), pq=Number(p.programQty||p.targetKg||0), prod=Number(p.producedKg||0);
+  return [
+    String(i+1),
+    p.buyer||'',
+    p.bookingNo||'',
+    p.styleRef||p.style||'',
+    // Program No is the ERP number when given; auto-numbered programmes
+    // have an empty programNo and their identifier is `number` (PRG-…).
+    p.programNo||p.number||'',
+    fmtDateSheet(p.startDate||p.programDate||''),
+    p.fabrication||'',
+    prgYarnCounts(p),
+    prgYarnLots(p),
+    prgMcDia(p),
+    (Number(p.finishDia||0)? String(p.finishDia) : ''),
+    (Number(p.fgsm||0)? String(p.fgsm) : ''),
+    prgStitchLength(p),
+    p.garmentsColor||p.yarnColor||'',
+    bq? fmtKg(bq) : '',
+    pq? fmtKg(pq) : '',
+    fmtKg(prod),
+  ];
+}
 function renderProgrammeList(){
   const el=$('prgList'); if(!el) return;
-  el.innerHTML = state.programmes.length? state.programmes.map(p=>{
-    const tgt=Number(p.targetKg||p.programQty||0), prod=Number(p.producedKg||0), pct=tgt?Math.min(100,Math.round(prod/tgt*100)):0;
-    return `<div class="card" onclick="programmeDetail('${p.id}')" style="cursor:pointer">
-      <div class="row" style="justify-content:space-between"><b>${esc(p.programNo||p.programmeNo||'')}</b>
-      <span class="badge ${p.status==='running'?'b-green':p.status==='completed'?'b-blue':'b-grey'}">${p.status==='running'?'▶ চলমান প্রোগ্রাম':esc(p.status||'নতুন')}</span></div>
-      <div class="muted">${esc(p.buyer||'')} · ${esc(p.styleRef||p.style||'')} · মেশিন ${esc(p.machineNo||'—')} · ${esc(p.programDate||'')}</div>
-      ${p.sourceKind==='sample' && p.sourceBookingNo? `<div class="small" style="margin-top:4px">📎 Sample Booking ${esc(p.sourceBookingNo)} theke</div>`:''}
-      <div class="progress"><div style="width:${pct}%"></div></div>
-      <div class="row small"><span>উৎপাদন: <b>${fmtKg(prod)}</b> / ${fmtKg(tgt)} কেজি</span><span>বাকি: <b>${fmtKg(tgt-prod)}</b> কেজি</span>
-      <span>জব: ${esc(p.jobNo||'—')} · বুকিং: ${esc(p.bookingNo||'—')}</span></div>
-      <div class="row" style="margin-top:8px"><button class="btn sm ghost" onclick="event.stopPropagation();programmeSheet('${p.id}')">🖨️ Sheet dekhun</button><button class="btn sm ghost" ${isGM()?'disabled':''} onclick="event.stopPropagation();openKnitCardFromProgramme('${p.id}')">🗂️ Knit Card banan</button></div>
-    </div>`;
-  }).join('') : '<div class="card"><p class="muted">কোনো প্রোগ্রাম নেই।</p></div>';
+  if(!state.programmes.length){ el.innerHTML='<div class="card"><p class="muted">কোনো প্রোগ্রাম নেই।</p></div>'; return; }
+  el.innerHTML = `<div style="overflow-x:auto"><table style="white-space:nowrap">
+    <tr>${PRG_TABLE_COLS.map(c=>`<th>${c}</th>`).join('')}</tr>
+    ${state.programmes.map((p,i)=>{
+      const cells=programmeRowCells(p,i);
+      const stTxt=p.status==='running'?'▶ চলমান':p.status==='completed'?'সম্পন্ন':(p.status||'নতুন');
+      const stCls=p.status==='running'?'b-green':p.status==='completed'?'b-blue':'b-grey';
+      return `<tr onclick="programmeDetail('${p.id}')" style="cursor:pointer">${cells.map((v,j)=> j===4
+        ? `<td><b>${esc(v)}</b><br><span class="badge ${stCls}">${stTxt}</span></td>`
+        : `<td style="${j>=14?'text-align:right':''}">${esc(v)}</td>`).join('')}</tr>`;
+    }).join('')}</table></div>
+    <p class="muted small" style="margin-top:6px">সারিতে চাপ দিলে প্রোগ্রামের বিস্তারিত, Sheet, এডিট আর Knit Card খুলবে।</p>`;
 }
 async function programmeDetail(id){
   const p=state.programmes.find(x=>x.id===id); if(!p) return;
