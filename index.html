@@ -685,6 +685,7 @@ async function programmeDetail(id){
       <button class="btn sm" ${isGM()?'disabled':''} onclick="programmeForm('${p.id}')">✏️ এডিট করুন</button>
       <button class="btn sm" ${isGM()?'disabled':''} onclick="openKnitCardFromProgramme('${p.id}')">🗂️ Knit Card banan</button>
       <button class="btn sm ghost" onclick="programmeSheet('${p.id}')">🖨️ Sheet dekhun / Print</button>
+      <button class="btn sm danger" ${isGM()?'disabled':''} onclick="deleteProgramme('${p.id}','${esc(p.programNo||'')}')">🗑️ মুছুন</button>
       <button class="btn sm ghost" onclick="closeModal()">বন্ধ করুন</button>
     </div>`);
 }
@@ -693,6 +694,10 @@ async function logProgrammeProduction(pid){
   if(!kg||kg<=0) return toast('সঠিক কেজি লিখুন।');
   try{ await api('/api/programmes/log-production',{programmeId:pid, kg, logDate:date});
     toast('প্রোডাকশন লগ হয়েছে — বুকিংয়েও যোগ হয়েছে।',1); closeModal(); renderProgramme(); }catch(e){ toast(e.message); }
+}
+async function deleteProgramme(id, label){
+  if(!confirm('“'+label+'” প্রোগ্রামটি মুছে ফেলবেন? এর প্রোডাকশন লগ, Yarn সারি আর ফাইলও মুছে যাবে। এই প্রোগ্রাম থেকে বানানো নিট কার্ড মুছবে না।')) return;
+  try{ await api('/api/programmes/delete',{id}); toast('প্রোগ্রাম মোছা হয়েছে।',1); closeModal(); renderProgramme(); }catch(e){ toast(e.message); }
 }
 let prgPendingFile=null, prgEditId=null, prgSourceBooking=null, prgYarnRows=[];
 function programmeForm(editId, fromBooking, keep){
