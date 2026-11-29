@@ -231,7 +231,7 @@ async function boot(){
   $('setupRole').innerHTML = Object.keys(ROLES).map(k=>'<option value="'+k+'">'+ROLES[k]+'</option>').join('');
   $('setupRole').value='sample_supervisor';
   if(state.token){
-    try{ const r=await api('/api/me'); state.me=r.me||r.user||r; enterApp(); return; }
+    try{ const r=await api('/api/me'); state.me=r.member||r.me||r.user||r; enterApp(); return; }
     catch(e){ state.token=''; localStorage.removeItem('knit_token'); }
   }
   // check whether any account exists (backend: /api/me without token -> setup_required)
@@ -244,7 +244,7 @@ $('loginForm').addEventListener('submit', async e=>{
   const name=$('loginName').value.trim(), pin=toEn($('loginPin').value.trim());
   if(!name||!pin) return showErr('loginErr','নাম ও পিন দুটোই লিখুন।');
   try{ const r=await api('/api/login',{name,pin});
-    state.token=r.token; localStorage.setItem('knit_token',r.token); state.me=r.me||r.user||r; enterApp();
+    state.token=r.token; localStorage.setItem('knit_token',r.token); state.me=r.member||r.me||r.user||r; enterApp();
   }catch(err){ showErr('loginErr', err.message); }
 });
 $('setupForm').addEventListener('submit', async e=>{
@@ -255,7 +255,7 @@ $('setupForm').addEventListener('submit', async e=>{
   if(pin.length<4||pin.length>6||!/^\d+$/.test(pin)) return showErr('loginErr','PIN must be 4–6 digits.');
   if(pin!==pin2) return showErr('loginErr','The two PINs do not match.');
   try{ const r=await api('/api/setup-first',{name,role,pin});
-    state.token=r.token; localStorage.setItem('knit_token',r.token); state.me=r.me||r.user||{name,role};
+    state.token=r.token; localStorage.setItem('knit_token',r.token); state.me=r.member||r.me||r.user||{name,role};
     showOk('loginOk','Account created.'); enterApp();
   }catch(err){ showErr('loginErr', err.message); }
 });
