@@ -396,7 +396,7 @@ function renderBookingList(){
         <div class="progress"><div style="width:${pct}%"></div></div>
         <div class="row small"><span>উৎপাদন: <b>${fmtKg(prod)}</b> / ${fmtKg(req)} কেজি</span><span>বাকি: <b>${fmtKg(req-prod)}</b> কেজি</span>
         ${b.deliveryDate? `<span class="${overdue?'danger-text':''}">ডেলিভারি: ${esc(b.deliveryDate)} ${overdue?'⚠ তারিখ পার হয়ে গেছে':''}</span>`:''}</div>
-        ${(b.kind||'')==='sample' ? `<div class="row" style="margin-top:8px"><button class="btn sm" ${isGM()?'disabled':''} onclick="event.stopPropagation();programmeFromBooking('${b.id}')">🧶 Programme banan</button></div>` : ''}
+        ${(b.kind||'')==='sample' ? `<div class="row" style="margin-top:8px"><button class="btn sm" ${isGM()?'disabled':''} onclick="event.stopPropagation();programmeFromBooking('${b.id}')">🧶 Programme Create Korun</button></div>` : ''}
       </div>`;
     }).join('');
   }).join('') : '<div class="card"><p class="muted">কোনো বুকিং নেই।</p></div>';
@@ -433,7 +433,7 @@ async function bookingDetail(id){
     <h3 style="margin-top:16px">অ্যাটাচমেন্ট</h3>
     <div id="attList">${renderAtts(atts.attachments||atts.items||[], 'booking', id)}</div>
     <div class="row" style="margin-top:10px">
-      ${b.kind==='sample' ? `<button class="btn sm" ${isGM()?'disabled':''} onclick="programmeFromBooking('${b.id}')">🧶 Programme banan</button>` : ''}
+      ${b.kind==='sample' ? `<button class="btn sm" ${isGM()?'disabled':''} onclick="programmeFromBooking('${b.id}')">🧶 Programme Create Korun</button>` : ''}
       <button class="btn sm" ${isGM()?'disabled':''} onclick="bookingForm('${b.id}')">✏️ এডিট করুন</button>
       <button class="btn sm danger" ${isGM()?'disabled':''} onclick="deleteBooking('${b.id}','${esc(b.bookingNo||'')}')">🗑️ মুছুন</button>
       <button class="btn sm ghost" onclick="closeModal()">বন্ধ করুন</button>
