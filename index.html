@@ -547,8 +547,12 @@ async function saveBooking(kind){
     if(bkEditId) r=await api('/api/bookings/update',{id:bkEditId, booking, items:bkParts});
     else r=await api('/api/bookings/create',{booking, items:bkParts});
     const savedId=(r.booking&&r.booking.id)||(r.id)||bkEditId;
-    if(bkPendingFile && savedId) await uploadPendingAttachment('booking', savedId);
-    toast('Booking saved.',1); closeModal(); renderBooking();
+    // A file that is too big must not make the booking look unsaved: the
+    // booking is already stored at this point. Warn, but still confirm it.
+    let attWarn='';
+    if(bkPendingFile && savedId){ try{ await uploadPendingAttachment('booking', savedId); }catch(e){ attWarn=e.message; } }
+    bkFilter={buyer:'',q:''}; // show the new booking even if a filter was set
+    toast('Booking saved.'+(attWarn?' The attached file was not saved: '+attWarn:''),1); closeModal(); renderBooking();
   }catch(e){ toast(e.message); }
 }
 
@@ -948,8 +952,10 @@ async function saveProgramme(){
     if(prgEditId) r=await api('/api/programmes/update',{id:prgEditId, programme});
     else r=await api('/api/programmes/create',{programme, standaloneBooking: programme.standaloneBooking});
     const savedId=(r.programme&&r.programme.id)||r.id||prgEditId;
-    if(prgPendingFile && savedId) await uploadPendingAttachment('programme', savedId);
-    toast('Programme saved.',1); closeModal(); renderProgramme();
+    // A file that is too big must not make the programme look unsaved.
+    let attWarn='';
+    if(prgPendingFile && savedId){ try{ await uploadPendingAttachment('programme', savedId); }catch(e){ attWarn=e.message; } }
+    toast('Programme saved.'+(attWarn?' The attached file was not saved: '+attWarn:''),1); closeModal(); renderProgramme();
   }catch(e){ toast(e.message); }
 }
 
@@ -1318,8 +1324,10 @@ async function saveYarn(){
     if(yarnEditId) r=await api('/api/yarn/update',{id:yarnEditId, demand});
     else r=await api('/api/yarn/create',{demand});
     const savedId=(r.demand&&r.demand.id)||r.id||yarnEditId;
-    if(yarnPendingFile && savedId) await uploadPendingAttachment('yarn', savedId);
-    toast('Demand saved.',1); closeModal(); renderYarn();
+    // A file that is too big must not make the demand look unsaved.
+    let attWarn='';
+    if(yarnPendingFile && savedId){ try{ await uploadPendingAttachment('yarn', savedId); }catch(e){ attWarn=e.message; } }
+    toast('Demand saved.'+(attWarn?' The attached file was not saved: '+attWarn:''),1); closeModal(); renderYarn();
   }catch(e){ toast(e.message); }
 }
 
@@ -1642,6 +1650,14 @@ async function handlePickedFile(file, entity){
   const base64=await readAsBase64(file);
   const pending={filename:file.name, mime:file.type||'application/octet-stream', base64};
   if(entity==='booking') bkPendingFile=pending; else if(entity==='programme') prgPendingFile=pending; else yarnPendingFile=pending;
+  // Files over 2MB cannot be stored as attachments — say so now, at pick
+  // time, instead of failing the Save afterwards. The text can still be
+  // read from the file; only the stored copy is skipped.
+  let tooBig=false;
+  if(Math.floor(base64.replace(/\s/g,'').length*3/4)>2*1024*1024){
+    tooBig=true;
+    if(entity==='booking') bkPendingFile=null; else if(entity==='programme') prgPendingFile=null; else yarnPendingFile=null;
+  }
   const isImg=file.type.startsWith('image/');
   try{
     let r;
@@ -1685,6 +1701,7 @@ async function handlePickedFile(file, entity){
       if(entity==='booking' && detected==='sample') st2.innerHTML='<b>✅ Sample Booking detected</b> — filled into the Sample tab, please verify.';
       else if(entity==='booking' && detected==='production') st2.innerHTML='<b>✅ Bulk (Production) Booking detected</b> — filled into the Production tab, please verify.';
       else st2.textContent='Text read — filled into the form, please verify.';
+      if(tooBig) st2.innerHTML+=' <span class="danger-text">The file itself is over 2MB and will not be saved with the entry.</span>';
       if(r.aiRead) st2.innerHTML+=' <span class="muted">(Read with AI — please check the numbers.)</span>';
       if(r.gridRead) st2.innerHTML+=' <span class="muted">The table parts were read correctly.</span>';
       if(entity==='booking' && !(r.rows && r.rows.length)) st2.innerHTML+=' <span class="muted">Parts could not be read, add them manually.</span>';
