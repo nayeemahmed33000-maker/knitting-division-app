@@ -668,6 +668,7 @@ async function programmeDetail(id){
   openModal(`
     <h2>Programme ${esc(p.programNo||'')}</h2>
     ${p.sourceKind==='sample' && p.sourceBookingNo? `<p class="small">📎 Made from Sample Booking ${esc(p.sourceBookingNo)}</p>`:''}
+    ${p.partName? `<p class="small">🧵 Body Part: <b>${esc(p.partName)}${p.partColour? ' ('+esc(p.partColour)+')':''}</b>${p.fabrication? ' · Fabric Type: <b>'+esc(p.fabrication)+'</b>':''}</p>`:''}
     <h3 style="margin-top:10px">Programme Sheet Details</h3>
     <div class="kv">${PRG_FIELDS.map(([k,l])=> p[k]? `<b>${l}</b><span>${esc(p[k])}</span>`:'').join('')}
       <b>Target</b><span>${fmtKg(tgt)} kg</span><b>Production</b><span>${fmtKg(prod)} kg</span>
@@ -699,15 +700,29 @@ async function deleteProgramme(id, label){
   if(!confirm('Delete programme “'+label+'”? Its production logs, yarn rows and files will also be deleted. Knit Cards made from this programme will not be deleted.')) return;
   try{ await api('/api/programmes/delete',{id}); toast('Programme deleted.',1); closeModal(); renderProgramme(); }catch(e){ toast(e.message); }
 }
-let prgPendingFile=null, prgEditId=null, prgSourceBooking=null, prgYarnRows=[];
+let prgPendingFile=null, prgEditId=null, prgSourceBooking=null, prgYarnRows=[], prgPartIdx=0;
 function programmeForm(editId, fromBooking, keep){
   if(!keep){ prgEditId=editId||null; prgPendingFile=null; }
   // fromBooking: opened from a Sample Booking card/detail — the source is
   // fixed to that booking, so the mode tabs are hidden. keep=true (tab
   // switch) leaves the mode, the source and the typed yarn rows alone.
-  if(fromBooking){ prgSourceBooking=fromBooking; prgMode='fromBooking'; }
-  else if(!keep){ prgMode='booking'; prgSourceBooking=null; }
+  if(fromBooking){ prgSourceBooking=fromBooking; prgMode='fromBooking'; prgPartIdx=0; }
+  else if(!keep){ prgMode='booking'; prgSourceBooking=null; prgPartIdx=0; }
   const p=editId? state.programmes.find(x=>x.id===editId):null;
+  // Edit: re-link the programme's own Sample Booking (if it has one) so
+  // the Body Part / Fabric Type dropdowns show with the stored part
+  // pre-selected. Standalone programmes link to an auto-created
+  // Production booking — that is not a Sample Booking, so no dropdowns.
+  if(p && p.bookingId && !prgSourceBooking){
+    const lb=(state.bookings||[]).find(x=>x.id===p.bookingId);
+    if(lb && (lb.kind||'')==='sample'){
+      prgSourceBooking=lb;
+      const items=lb.items||lb.fabricParts||[];
+      let mi=items.findIndex(it=>it.id && it.id===p.fabricItemId);
+      if(mi<0) mi=items.findIndex(it=>(it.part||it.name)===(p.partName||'') && (it.colour||it.color)===(p.partColour||''));
+      prgPartIdx=mi>=0? mi : 0;
+    }
+  }
   prgParts = p? [{name:'',fabricType:p.fabrication||'',colour:p.garmentsColor||'',gsm:p.ggsm||'',dia:p.finishDia||'',requiredKg:p.targetKg||''}]
                : [{name:'Body',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:''}];
   if(!keep){
@@ -726,9 +741,10 @@ function programmeForm(editId, fromBooking, keep){
     ${prgMode==='booking' && !p ? `<label>Choose a booking (Sample Booking only)</label>
       <select id="fPrgBooking" onchange="fillFromBooking(this.value)">
         <option value="">— Choose a booking —</option>
-        ${state.bookings.filter(b=>(b.kind||'')==='sample').map(b=>`<option value="${b.id}">${esc(b.bookingNo||'')} — ${esc(b.buyer||'')} · ${esc(b.style||'')}</option>`).join('')}
+        ${state.bookings.filter(b=>(b.kind||'')==='sample').map(b=>`<option value="${b.id}" ${prgSourceBooking&&b.id===prgSourceBooking.id?'selected':''}>${esc(b.bookingNo||'')} — ${esc(b.buyer||'')} · ${esc(b.style||'')}</option>`).join('')}
       </select>
       <p class="muted small">Programmes can only be made from Sample Bookings — not from Bulk Bookings.</p>`:''}
+    ${prgMode!=='standalone' ? `<div id="prgPartBox"></div>` : ''}
     <div class="grid2">
       ${PRG_FIELDS.map(([k,l])=>{
         const isDate=/Date$/.test(k); const isNum=['programQty','requisitionQty','ggsm','fgsm'].includes(k);
@@ -762,6 +778,15 @@ function programmeForm(editId, fromBooking, keep){
   renderPrgYarnRows();
   if(prgMode==='standalone') renderPrgParts();
   if(prgMode==='fromBooking' && prgSourceBooking) fillFromSampleBooking(prgSourceBooking);
+  else if(prgMode!=='standalone' && prgSourceBooking){
+    // Booking mode with a booking already linked (a tab switch, or an
+    // edit): show the dropdowns. A new programme re-fills from the
+    // selected part so a tab switch does not wipe the values; an edit
+    // keeps the stored values — only the dropdown selection is set.
+    renderPrgPartDropdowns();
+    if(!p) fillFromPart(prgPartIdx);
+  }
+  else if(prgMode!=='standalone') renderPrgPartDropdowns();
 }
 function renderPrgYarnRows(){
   const box=$('prgYarnBox'); if(!box) return;
@@ -786,21 +811,69 @@ function programmeFromBooking(bookingId){
   if((b.kind||'')!=='sample') return toast('Programmes cannot be made from Bulk Bookings — only from Sample Bookings');
   programmeForm(null, b);
 }
+/* Body Part / Fabric Type dropdowns: when a Programme is made from a
+   Sample Booking, the part is picked from THAT booking's parts — never
+   free text. The part drives Fabrication, GSM, Dia, Colour, Garments
+   Colour and Target (that part's required kg, not the booking total).
+   Part names repeat across colours (Main Top in LT GREEN and DARK
+   GREEN), so the label always shows the colour too. */
+function prgLinkedItems(){ return (prgSourceBooking && (prgSourceBooking.items||prgSourceBooking.fabricParts||[])) || []; }
+function prgPartLabel(it){
+  const n=String(it.part||it.name||'').trim(), c=String(it.colour||it.color||'').trim();
+  return c? n+' ('+c+')' : n;
+}
+function renderPrgPartDropdowns(){
+  const box=$('prgPartBox'); if(!box) return;
+  const items=prgLinkedItems();
+  if(!items.length){
+    box.innerHTML = (prgMode==='booking' && !prgEditId)
+      ? '<p class="muted small">Choose a booking above — its Body Parts and Fabric Types will appear here as dropdowns.</p>' : '';
+    return;
+  }
+  if(prgPartIdx<0 || prgPartIdx>=items.length) prgPartIdx=0;
+  const fabrics=[...new Set(items.map(it=>String(it.fabricType||it.fabric||'').trim()).filter(Boolean))];
+  const cur=items[prgPartIdx];
+  const curFab=String(cur.fabricType||cur.fabric||'').trim();
+  // The Fabric Type dropdown follows the selected part; picking a fabric
+  // here only changes the Fabrication field. If the Fabrication field
+  // was hand-edited to one of the booking's fabrics, keep that choice.
+  const fabEl=$('pf_fabrication');
+  const fabSel=(fabEl && fabEl.value && fabrics.includes(fabEl.value)) ? fabEl.value : curFab;
+  box.innerHTML = `<div class="grid2">
+    <div><label>Body Part</label><select id="pf_part" onchange="onPrgPartChange(this.value)">
+      ${items.map((it,i)=>`<option value="${i}" ${i===prgPartIdx?'selected':''}>${esc(prgPartLabel(it))}</option>`).join('')}
+    </select></div>
+    <div><label>Fabric Type</label><select id="pf_fabricType" onchange="onPrgFabricChange(this.value)">
+      ${fabrics.map(f=>`<option value="${esc(f)}" ${f===fabSel?'selected':''}>${esc(f)}</option>`).join('')}
+    </select></div>
+  </div>
+  <p class="muted small">Pick the Body Part — Fabrication, GSM, Dia, Colour and Target (kg) fill in from that part. The Fabric Type list is this booking's fabrics.</p>`;
+}
+function fillFromPart(idx){
+  const items=prgLinkedItems(); if(!items.length) return;
+  prgPartIdx=Math.min(Math.max(0,Number(idx)||0),items.length-1);
+  const it=items[prgPartIdx];
+  const set=(k,v)=>{ const el=$('pf_'+k); if(el) el.value=v==null?'':v; };
+  set('fabrication',it.fabricType||it.fabric||'');
+  set('colourRange',it.colour||it.color||'');
+  set('ggsm',Number(it.gsm)>0? it.gsm : '');
+  set('finishDia',Number(it.dia)>0? it.dia : '');
+  set('garmentsColor',it.fabColor||it.colour||it.color||'');
+  const kg=Number(it.requiredKg)||0;
+  set('targetKg',kg||''); set('programQty',kg||'');
+  const fd=$('pf_fabricType');
+  if(fd){ const f=String(it.fabricType||it.fabric||'').trim(); if(f) fd.value=f; }
+}
+function onPrgPartChange(v){ fillFromPart(Number(v)); renderPrgPartDropdowns(); }
+function onPrgFabricChange(v){ const el=$('pf_fabrication'); if(el) el.value=v; }
 function fillFromSampleBooking(b){
+  prgSourceBooking=b; prgPartIdx=0;
   const set=(k,v)=>{ const el=$('pf_'+k); if(el) el.value=v==null?'':v; };
   set('bookingNo',b.bookingNo); set('jobNo',b.jobNo); set('fileNo',b.fileNo); set('buyer',b.buyer);
   set('styleRef',b.style); set('orderNo',b.orderNo); set('shipmentDate',b.shipmentDate||b.deliveryDate);
   set('programDate',b.bookingDate||todayISO()); set('attention',b.merchandiser);
-  const items=b.items||b.fabricParts||[];
-  const tot=items.reduce((s,it)=>s+(Number(it.requiredKg)||0),0);
-  const it=items[0];
-  if(it){
-    set('fabrication',it.fabricType||it.fabric); set('colourRange',it.colour||it.color);
-    if(Number(it.gsm)>0) set('ggsm',it.gsm);
-    if(Number(it.dia)>0) set('finishDia',it.dia);
-    set('garmentsColor',it.fabColor||it.colour||it.color);
-  }
-  if(tot>0){ set('targetKg',tot); set('programQty',tot); }
+  renderPrgPartDropdowns();
+  fillFromPart(0);
   toast('Details filled in from the Sample Booking — please verify.',1);
 }
 function renderPrgParts(){
@@ -817,14 +890,17 @@ function renderPrgParts(){
 function fillFromBooking(bid){
   const b=state.bookings.find(x=>x.id===bid); if(!b) return;
   if((b.kind||'')!=='sample'){ toast('Programmes cannot be made from Bulk Bookings — only from Sample Bookings'); const el=$('fPrgBooking'); if(el) el.value=''; return; }
+  prgSourceBooking=b; prgPartIdx=0;
   const set=(k,v)=>{ const el=$('pf_'+k); if(el) el.value=v||''; };
   set('bookingNo',b.bookingNo); set('jobNo',b.jobNo); set('fileNo',b.fileNo); set('buyer',b.buyer);
   set('styleRef',b.style); set('orderNo',b.orderNo); set('shipmentDate',b.shipmentDate);
-  const it=(b.items||b.fabricParts||[])[0];
-  if(it){ set('fabrication',it.fabricType||it.fabric); set('colourRange',it.colour||it.color); set('ggsm',it.gsm); set('finishDia',it.dia); set('targetKg',b.requiredKg); }
+  renderPrgPartDropdowns();
+  fillFromPart(0);
   toast('Details filled in from the booking — please verify.',1);
 }
 async function saveProgramme(){
+  // The Fabric Type dropdown is the picker for the Fabrication field.
+  const fd=$('pf_fabricType'); if(fd && fd.value){ const fe=$('pf_fabrication'); if(fe) fe.value=fd.value; }
   const programme={}; PRG_FIELDS.forEach(([k])=>{ const el=$('pf_'+k); if(el) programme[k]=el.value.trim(); });
   programme.targetKg=Number(toEn($('pf_targetKg').value))||Number(programme.programQty)||0;
   programme.shift=$('pf_shift').value; programme.status=$('pf_status').value;
@@ -840,11 +916,24 @@ async function saveProgramme(){
     programme.reqQty=programme.reqQty||yarnRows.reduce((s,r)=>s+r.reqQty,0);
   }
   // Per-Booking Programme: link to the source Sample Booking. The server
-  // refuses the link if the booking is not a Sample Booking.
-  if(prgMode==='fromBooking' && prgSourceBooking){
+  // refuses the link if the booking is not a Sample Booking. A booking
+  // picked in the "From Booking List" select links the same way.
+  if(prgSourceBooking && (prgMode==='fromBooking' || prgMode==='booking')){
     programme.bookingId=prgSourceBooking.id;
     programme.sourceBookingNo=prgSourceBooking.bookingNo;
     programme.sourceKind='sample';
+  }
+  // The chosen Body Part of the linked booking: its fabric_items row id
+  // (so production logged on the programme credits the right part),
+  // plus the part name/colour for the detail view and the printed sheet.
+  if(prgMode!=='standalone' && prgSourceBooking){
+    const items=prgLinkedItems();
+    const it=items[prgPartIdx]||items[0];
+    if(it){
+      programme.fabricItemId=it.id||'';
+      programme.partName=it.part||it.name||'';
+      programme.partColour=it.colour||it.color||'';
+    }
   }
   if(prgMode==='standalone'){
     programme.standaloneBooking={ bookingNo:$('pf_standaloneBookingNo').value.trim(), buyer:$('pf_standaloneBuyer').value.trim(),
@@ -901,6 +990,7 @@ function programmeSheet(id){
       <div><b>Knitting Floor:</b> ${f(p.floorUnit)}</div>
       <div><b>Machine No:</b> ${f(p.machineNo)}</div>
       <div><b>Fabric Type:</b> ${f(p.fabrication)}</div>
+      ${p.partName? `<div><b>Body Part:</b> ${f(p.partName+(p.partColour? ' ('+p.partColour+')':''))}</div>`:''}
       <div><b>File No:</b> ${f(p.fileNo)}</div>
       <div><b>IR/CN:</b> ${f(p.irCn)}</div>
       <div><b>Shipment Date:</b> ${f(p.shipmentDate)}</div>
