@@ -338,7 +338,12 @@ async function toggleMachine(id,status){
 }
 
 /* ===== BOOKING ===== */
-let bkTab='production', bkFilter={buyer:'', q:''};
+// SAMPLE-ONLY MODE (Sir's order 2026-11-29): shudhu Sample Booking ekhon;
+// Production pore chalu hobe. Production phire pete ei flag `false` korun
+// — ar kichu bodlate hobe na (server-eo eki flag ache).
+const SAMPLE_ONLY_MODE = true;
+const PRODUCTION_BOOKING_MSG = 'Production (Bulk) Booking ekhon bondho ache — ekhon shudhu Sample Booking kora jabe. Production pore chalu hobe.';
+let bkTab='sample', bkFilter={buyer:'', q:''};
 const DEFAULT_PARTS=[{name:'Body',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''},{name:'Neck',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''},{name:'Collar',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''},{name:'Cuff',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''}];
 async function renderBooking(){
   const c=$('content'); c.innerHTML='<p class="muted">লোড হচ্ছে…</p>';
@@ -350,12 +355,14 @@ async function renderBooking(){
     const buyers=[...new Set(list.map(b=>b.buyer).filter(Boolean))];
     c.innerHTML = gmNote() + `
     <div class="tabs">
+      ${SAMPLE_ONLY_MODE ? `<button class="tab active">স্যাম্পল</button>` : `
       <button class="tab ${bkTab==='production'?'active':''}" onclick="bkTab='production';renderBooking()">প্রোডাকশন (বাল্ক)</button>
-      <button class="tab ${bkTab==='sample'?'active':''}" onclick="bkTab='sample';renderBooking()">স্যাম্পল</button>
+      <button class="tab ${bkTab==='sample'?'active':''}" onclick="bkTab='sample';renderBooking()">স্যাম্পল</button>`}
       <span style="flex:1"></span>
       <button class="btn sm" ${isGM()?'disabled':''} onclick="bookingForm()">+ নতুন বুকিং</button>
       <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="openPaste('booking')">📋 কপি-পেস্টে একসাথে যোগ করুন</button>
     </div>
+    ${SAMPLE_ONLY_MODE ? `<p class="muted" style="margin:10px 2px 0">ℹ️ প্রোডাকশন (বাল্ক) বুকিং আপাতত বন্ধ আছে — পরে চালু হবে। এখন শুধু স্যাম্পল বুকিং ব্যবহার করা যাবে।</p>` : ''}
     <div class="card"><div class="row">
       <span class="badge b-blue">মোট: ${toBn(list.length)}টি</span>
       <span class="badge b-green">প্রোডাকশন: ${fmtKg(totProd)} কেজি</span>
@@ -448,15 +455,19 @@ let bkParts=[], bkPendingFile=null, bkEditId=null, bkIsSample=false;
 function bookingForm(editId, forceKind){
   bkEditId=editId||null; bkPendingFile=null;
   const b=editId? state.bookings.find(x=>x.id===editId):null;
+  // Sample-only mode: an existing Production booking cannot be opened
+  // for editing (it is not listed either — this is only a safety net).
+  if(SAMPLE_ONLY_MODE && b && (b.kind||'')!=='sample'){ toast(PRODUCTION_BOOKING_MSG); return; }
   bkParts= b? (b.items||b.fabricParts||[]).map(it=>({name:it.name||it.part||'',fabricType:it.fabricType||it.fabric||'',colour:it.colour||it.color||'',gsm:it.gsm||'',dia:it.dia||'',requiredKg:it.requiredKg||'',styleDes:it.styleDes||'',fabColor:it.fabColor||'',remarks:it.remarks||'',sampleFlag:it.sampleFlag||it.sample||'',finFabQty:it.finFabQty||'',processLoss:it.processLoss||'',composition:it.composition||'',stitchLength:it.stitchLength||'',diaWidth:it.diaWidth||'',consumptionFin:it.consumptionFin||'',consumptionGray:it.consumptionGray||'',yarnType:it.yarnType||'',yarnTex:it.yarnTex||'',bodyWidth:it.bodyWidth||'',bodyLength:it.bodyLength||''}))
              : JSON.parse(JSON.stringify(DEFAULT_PARTS));
-  const isSample = forceKind ? (forceKind==='sample') : (b? (b.kind==='sample') : (bkTab==='sample'));
+  const isSample = SAMPLE_ONLY_MODE ? true : (forceKind ? (forceKind==='sample') : (b? (b.kind==='sample') : (bkTab==='sample')));
   bkIsSample=isSample;
   openModal(`
     <h2>${b?'বুকিং এডিট করুন':'নতুন বুকিং'}</h2>
     ${gmNote()}
+    ${SAMPLE_ONLY_MODE ? `<div class="tabs"><button class="tab active">স্যাম্পল</button></div>` : `
     <div class="tabs"><button class="tab ${!isSample?'active':''}" onclick="bkTab='production';bookingForm(${editId? "'"+editId+"'":'null'})">প্রোডাকশন / বাল্ক</button>
-    <button class="tab ${isSample?'active':''}" onclick="bkTab='sample';bookingForm(${editId? "'"+editId+"'":'null'})">স্যাম্পল</button></div>
+    <button class="tab ${isSample?'active':''}" onclick="bkTab='sample';bookingForm(${editId? "'"+editId+"'":'null'})">স্যাম্পল</button></div>`}
     <div class="grid2">
       <div><label>বুকিং নম্বর ${isSample?'(SMN-...)':'(CCL-Fb-...)'} — খালি থাকলে অটো</label><input id="fBkNo" value="${esc(b? (b.bookingNo||''): '')}" placeholder="${isSample?'SMN-':'CCL-Fb-'}"></div>
       <div><label>বায়ার *</label><input id="fBuyer" value="${esc(b? (b.buyer||''): '')}"></div>
@@ -518,6 +529,7 @@ function renderParts(){
 }
 function addPartRow(){ bkParts.push({name:'',fabricType:'',colour:'',gsm:'',dia:'',requiredKg:'',styleDes:'',fabColor:'',remarks:'',sampleFlag:'',finFabQty:'',processLoss:'',composition:'',stitchLength:'',diaWidth:'',consumptionFin:'',consumptionGray:'',yarnType:'',yarnTex:'',bodyWidth:'',bodyLength:''}); renderParts(); }
 async function saveBooking(kind){
+  if(SAMPLE_ONLY_MODE && kind!=='sample'){ toast(PRODUCTION_BOOKING_MSG); return; }
   const totFinEl=$('fTotFin'), totGrayEl=$('fTotGray'), procLossEl=$('fProcLoss');
   const booking={ kind,
     bookingNo:$('fBkNo').value.trim(), buyer:$('fBuyer').value.trim(), style:$('fStyle').value.trim(),
@@ -1411,6 +1423,9 @@ function renderPasteGrid(){
 async function savePaste(){
   const rows=pasteRows.filter(r=>Object.keys(r).some(k=>k!=='_error' && String(r[k]).trim()));
   if(!rows.length) return toast('সংরক্ষণের মতো সারি নেই।');
+  // Sample-only mode: the booking paste grid has no kind column — every
+  // pasted booking row is a Sample row.
+  if(pasteCtx==='booking' && SAMPLE_ONLY_MODE) rows.forEach(r=>{ r.kind='sample'; });
   const ep={booking:'/api/bookings/bulk', programme:'/api/programmes/bulk', yarn:'/api/yarn/bulk'}[pasteCtx];
   try{
     const r=await api(ep,{rows});
@@ -1564,6 +1579,13 @@ async function handlePickedFile(file, entity){
     }
     const detected=applyExtracted(r, entity);
     const st2=$('upStatus_'+entity)||st;
+    if(entity==='booking' && detected==='production-blocked'){
+      // The Bulk file is not kept as a pending attachment either — it
+      // must not land on a Sample booking saved afterwards.
+      bkPendingFile=null;
+      if(st2) st2.innerHTML='<span class="danger-text">'+PRODUCTION_BOOKING_MSG+'</span> ফাইলটি ফর্মে বসানো হয়নি।';
+      return;
+    }
     if(st2){
       if(entity==='booking' && detected==='sample') st2.innerHTML='<b>✅ Sample Booking ধরা হয়েছে</b> — Sample ট্যাবে বসানো হয়েছে, যাচাই করে নিন।';
       else if(entity==='booking' && detected==='production') st2.innerHTML='<b>✅ Bulk (Production) Booking ধরা হয়েছে</b> — Production ট্যাবে বসানো হয়েছে, যাচাই করে নিন।';
@@ -1580,6 +1602,9 @@ function applyExtracted(r, entity){
     // Auto-detect: the extracted kind decides the tab — a Sample sheet must
     // land on the Sample tab even if Production is open, and vice versa.
     const detected = head.kind==='sample' ? 'sample' : (head.kind==='production' ? 'production' : null);
+    // Sample-only mode: a Production sheet is refused here — the form is
+    // not filled and the tab is not switched.
+    if(SAMPLE_ONLY_MODE && detected==='production') return 'production-blocked';
     if(detected){
       const cur = bkEditId ? (((state.bookings.find(x=>x.id===bkEditId)||{}).kind)||bkTab) : bkTab;
       if(detected!==cur){ const keepFile=bkPendingFile; bkTab=detected; bookingForm(bkEditId, detected); bkPendingFile=keepFile; }
