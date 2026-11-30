@@ -679,7 +679,7 @@ async function renderBatch(){
     const r=await api('/api/batches/list'); state.batches=r.batches||[];
     c.innerHTML=`<div class="row" style="margin-bottom:10px"><div style="flex:1"><input id="batchQ" placeholder="Search Batch No, Booking No, PO No or Color…" value="${esc(batchSearch)}" oninput="batchSearch=this.value;renderBatchList()"></div></div>
     <div class="row" id="batchTotals" style="margin-bottom:10px"></div><div id="batchList"></div>
-    <p class="muted small" style="margin-top:6px">Only Sample batches (Batch Against = Sample) come automatically from the ERP (Production &gt; Batch Creation &gt; Batch No lookup). No manual entry — the daily sync adds new Sample batches.</p>`;
+    <p class="muted small" style="margin-top:6px">Only Sample batches (Batch Against = Sample Order) come automatically from the ERP (Production &gt; Batch Creation &gt; Batch No lookup). No manual entry — the daily sync adds new Sample batches.</p>`;
     renderBatchList();
   }catch(e){ c.innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
 }
