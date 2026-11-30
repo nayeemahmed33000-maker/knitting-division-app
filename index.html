@@ -159,6 +159,7 @@ th{background:#f4f6ea;font-weight:700}
     <button class="nav-item" data-page="dashboard" onclick="go('dashboard')">🏠 Dashboard</button>
     <button class="nav-item" data-page="booking" onclick="go('booking')">📋 Booking</button>
     <button class="nav-item" data-page="programme" onclick="go('programme')">🧶 Programme <span class="cnt hidden" id="progBadge"></span></button>
+    <button class="nav-item" data-page="batch" onclick="go('batch')">🎨 Batch</button>
     <button class="nav-item" data-page="yarn" onclick="go('yarn')">🧵 Yarn Demand <span class="cnt hidden" id="yarnBadge"></span></button>
     <button class="nav-item" data-page="knitcard" onclick="go('knitcard')">🗂️ Knit Card</button>
     <button class="nav-item hidden" data-page="team" id="teamNav" onclick="go('team')">👥 Team</button>
@@ -195,7 +196,7 @@ const ROLES = {gm:'GM',manager:'Manager',assistant_manager:'Assistant Manager',p
 const roleBn = r => ROLES[r] || r || '—';
 const isGM = () => state.me && state.me.role === 'gm';
 const isSS = () => state.me && state.me.role === 'sample_supervisor';
-let state = { me:null, token:localStorage.getItem('knit_token')||'', page:'dashboard', dash:null, bookings:[], programmes:[], yarn:[], team:[], machines:[], pinReg:[], feed:[], knitCards:[], fabricParams:[] };
+let state = { me:null, token:localStorage.getItem('knit_token')||'', page:'dashboard', dash:null, bookings:[], programmes:[], yarn:[], team:[], machines:[], pinReg:[], feed:[], knitCards:[], fabricParams:[], batches:[] };
 const $ = id => document.getElementById(id);
 const showErr = (el,msg)=>{ const e=$(el); e.textContent=msg; e.style.display='block'; setTimeout(()=>e.style.display='none',6000); };
 const showOk = (el,msg)=>{ const e=$(el); e.textContent=msg; e.style.display='block'; setTimeout(()=>e.style.display='none',5000); };
@@ -273,7 +274,7 @@ async function logout(){
 }
 
 /* ===== ROUTER / SHELL ===== */
-const TITLES={dashboard:'Dashboard',booking:'Booking',programme:'Programme',yarn:'Yarn Demand',team:'Team',knitcard:'Knit Card'};
+const TITLES={dashboard:'Dashboard',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',team:'Team',knitcard:'Knit Card'};
 function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
@@ -281,7 +282,7 @@ function go(page){
   state.page=page; closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
   $('pageTitle').textContent=TITLES[page]||'';
-  ({dashboard:renderDashboard, booking:renderBooking, programme:renderProgramme, yarn:renderYarn, team:renderTeam, knitcard:renderKnitCard}[page]||renderDashboard)();
+  ({dashboard:renderDashboard, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, knitcard:renderKnitCard}[page]||renderDashboard)();
 }
 async function refreshBadges(){
   try{ const y=await api('/api/yarn/list'); state.yarn=y.demands||y.items||y||[];
@@ -664,6 +665,34 @@ function renderProgrammeList(){
         : `<td style="${j>=14?'text-align:right':''}">${esc(v)}</td>`).join('')}</tr>`;
     }).join('')}</table></div>
     <p class="muted small" style="margin-top:6px">Tap a row to open the programme details, Sheet, Edit and Knit Card.</p>`;
+}
+/* ===== BATCH ===== */
+// Dyeing batches synced from the ERP "Batch No Selection Form" lookup.
+// No manual entry: the daily ERP sync adds new batches. The list shows
+// the lookup's own columns; Batch No is like 11130/26. Batches reference
+// Bulk (CCL-Fb) booking numbers, so they are a standalone list — they
+// are NOT linked to the site's Sample bookings.
+let batchSearch='';
+async function renderBatch(){
+  const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
+  try{
+    const r=await api('/api/batches/list'); state.batches=r.batches||[];
+    c.innerHTML=`<div class="row" style="margin-bottom:10px"><div style="flex:1"><input id="batchQ" placeholder="Search Batch No, Booking No, PO No or Color…" value="${esc(batchSearch)}" oninput="batchSearch=this.value;renderBatchList()"></div></div>
+    <div class="row" id="batchTotals" style="margin-bottom:10px"></div><div id="batchList"></div>
+    <p class="muted small" style="margin-top:6px">Batches come automatically from the ERP (Production &gt; Batch Creation &gt; Batch No lookup). No manual entry — the daily sync adds new batches.</p>`;
+    renderBatchList();
+  }catch(e){ c.innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
+}
+function renderBatchList(){
+  const el=$('batchList'); if(!el) return;
+  const q=batchSearch.trim().toLowerCase();
+  const list=(state.batches||[]).filter(b=>!q || [b.batchNo,b.bookingNo,b.poNo,b.colour].join(' ').toLowerCase().includes(q));
+  const totW=list.reduce((a,b)=>a+Number(b.batchWeight||0),0);
+  $('batchTotals').innerHTML=`<div class="stat"><div class="n">${list.length}</div><div class="l">Batches</div></div><div class="stat"><div class="n">${fmtKg(totW)} kg</div><div class="l">Total Batch Weight</div></div>`;
+  if(!list.length){ el.innerHTML='<div class="card"><p class="muted">No batches yet.</p></div>'; return; }
+  el.innerHTML=`<div style="overflow-x:auto"><table style="white-space:nowrap">
+    <tr><th>Batch No</th><th>Batch Date</th><th>PO No</th><th>Booking No</th><th>Batch Weight</th><th>Trims Weight</th><th>Batch Against</th><th>Batch For</th><th>Color</th></tr>
+    ${list.map(b=>`<tr><td><b>${esc(b.batchNo)}</b></td><td>${esc(fmtDateSheet(b.batchDate))}</td><td>${esc(b.poNo)}</td><td>${esc(b.bookingNo)}</td><td style="text-align:right">${fmtKg(b.batchWeight)}</td><td style="text-align:right">${fmtKg(b.trimsWeight)}</td><td>${esc(b.batchAgainst)}</td><td>${esc(b.batchFor)}</td><td>${esc(b.colour)}</td></tr>`).join('')}</table></div>`;
 }
 async function programmeDetail(id){
   const p=state.programmes.find(x=>x.id===id); if(!p) return;
