@@ -668,25 +668,28 @@ function renderProgrammeList(){
 }
 /* ===== BATCH ===== */
 // Dyeing batches synced from the ERP "Batch No Selection Form" lookup.
-// No manual entry: the daily ERP sync adds new batches. The list shows
-// the lookup's own columns; Batch No is like 11130/26. Batches reference
-// Bulk (CCL-Fb) booking numbers, so they are a standalone list — they
-// are NOT linked to the site's Sample bookings.
+// No manual entry: the auto sync (every 30 min) adds new batches. The list
+// shows the lookup's own columns; Batch No is like 11130/26. Batches
+// reference Bulk (CCL-Fb) booking numbers, so they are a standalone list —
+// they are NOT linked to the site's Sample bookings. Newest batches first;
+// pick a date to see only that day's batches.
 let batchSearch='';
+let batchDate='';
 async function renderBatch(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
   try{
     const r=await api('/api/batches/list'); state.batches=r.batches||[];
     c.innerHTML=`<div class="row" style="margin-bottom:10px"><div style="flex:1"><input id="batchQ" placeholder="Search Batch No, Booking No, PO No or Color…" value="${esc(batchSearch)}" oninput="batchSearch=this.value;renderBatchList()"></div></div>
+    <div class="row" style="margin-bottom:10px;align-items:center"><div><label style="margin:0">Date</label><input id="batchDate" type="date" value="${esc(batchDate)}" onchange="batchDate=this.value;renderBatchList()"></div><div style="display:flex;gap:6px"><button class="btn small" onclick="batchDate=todayISO();$('batchDate').value=batchDate;renderBatchList()">Today</button><button class="btn small" onclick="batchDate='';$('batchDate').value='';renderBatchList()">All Dates</button></div></div>
     <div class="row" id="batchTotals" style="margin-bottom:10px"></div><div id="batchList"></div>
-    <p class="muted small" style="margin-top:6px">Batches come automatically from the ERP (Production &gt; Batch Creation &gt; Batch No lookup). No manual entry — the daily sync adds new batches.</p>`;
+    <p class="muted small" style="margin-top:6px">Batches come automatically from the ERP (Production &gt; Batch Creation &gt; Batch No lookup). No manual entry — the auto sync adds new batches. Newest batches are shown first; pick a date above to see only that day's batches.</p>`;
     renderBatchList();
   }catch(e){ c.innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
 }
 function renderBatchList(){
   const el=$('batchList'); if(!el) return;
   const q=batchSearch.trim().toLowerCase();
-  const list=(state.batches||[]).filter(b=>!q || [b.batchNo,b.bookingNo,b.poNo,b.colour].join(' ').toLowerCase().includes(q));
+  const list=(state.batches||[]).filter(b=>(!batchDate || (b.batchDate||'')===batchDate) && (!q || [b.batchNo,b.bookingNo,b.poNo,b.colour].join(' ').toLowerCase().includes(q))).sort((a,b)=>((b.batchDate||'').localeCompare(a.batchDate||'')) || ((b.createdAt||'').localeCompare(a.createdAt||'')));
   const totW=list.reduce((a,b)=>a+Number(b.batchWeight||0),0);
   $('batchTotals').innerHTML=`<div class="stat"><div class="n">${list.length}</div><div class="l">Batches</div></div><div class="stat"><div class="n">${fmtKg(totW)} kg</div><div class="l">Total Batch Weight</div></div>`;
   if(!list.length){ el.innerHTML='<div class="card"><p class="muted">No batches yet.</p></div>'; return; }
