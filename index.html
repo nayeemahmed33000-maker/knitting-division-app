@@ -365,10 +365,6 @@ async function renderDashboard(){
       <div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>
       <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
     </div>
-    <div class="card"><h3>🖥️ Machines</h3>
-      ${state.machines.length? state.machines.map(machineRowHTML).join('') : '<p class="muted">No machines added yet.</p>'}
-      ${machineAddFormHTML()}
-    </div>
     <div class="card"><h3>🕒 Latest Work Updates</h3>
       ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">No updates yet.</p>'}
     </div>`;
