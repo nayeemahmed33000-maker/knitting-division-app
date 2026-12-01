@@ -1,6 +1,8 @@
 // Knitting Division App service worker.
 // Static assets: cache-first. API calls: network-first, never cached.
-const CACHE = 'knitting-app-v2';
+// Navigation / HTML: stale-while-revalidate — repeat visits open instantly
+// from cache while the newest version downloads in the background.
+const CACHE = 'knitting-app-v3';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/config.js', '/icon-192.png', '/icon-512.png', '/logo.jpg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -17,19 +19,19 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(e.request));
     return;
   }
-  // Navigation / HTML: network-first, cache fallback
+  // Navigation / HTML: serve cache at once if present, refresh in background
   if (e.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
     e.respondWith((async () => {
-      try {
-        const fresh = await fetch(e.request);
+      const cached = await caches.match(e.request);
+      const net = fetch(e.request).then((fresh) => {
         const c = fresh.clone();
         caches.open(CACHE).then((cc) => cc.put(e.request, c));
         return fresh;
-      } catch (err) {
-        const cached = await caches.match(e.request);
-        if (cached) return cached;
-        throw err;
-      }
+      }).catch(() => null);
+      if (cached) return cached;
+      const fresh = await net;
+      if (fresh) return fresh;
+      throw new Error('offline');
     })());
     return;
   }
