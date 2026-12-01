@@ -294,24 +294,40 @@ function go(page){
   ({dashboard:renderDashboard, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, knitcard:renderKnitCard}[page]||renderDashboard)();
 }
 async function refreshBadges(){
-  try{ const y=await api('/api/yarn/list'); state.yarn=y.demands||y.items||y||[];
+  // Both badge counts in ONE parallel round (was two sequential calls).
+  const [y,p]=await Promise.all([api('/api/yarn/list').catch(()=>null), api('/api/programmes/list').catch(()=>null)]);
+  if(y){ state.yarn=y.demands||y.items||y||[];
     const open=state.yarn.filter(d=>['waiting','partial'].includes(d.status)).length;
     const b=$('yarnBadge'); b.textContent=open? toBn(open):''; b.classList.toggle('hidden', !open);
-  }catch{}
-  try{ const p=await api('/api/programmes/list'); state.programmes=p.programmes||p.items||p||[];
+  }
+  if(p){ state.programmes=p.programmes||p.items||p||[];
     const run=state.programmes.filter(x=>x.status==='running').length;
     const b=$('progBadge'); b.textContent=run? toBn(run):''; b.classList.toggle('hidden', !run);
-  }catch{}
+  }
 }
 
 /* ===== DASHBOARD ===== */
 async function renderDashboard(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
   try{
-    const d=await api('/api/dashboard'); state.dash=d;
-    const m=await api('/api/machines/list').catch(()=>({machines:[]})); state.machines=m.machines||m.items||[];
-    const b=await api('/api/bookings/list').catch(()=>({bookings:[]})); state.bookings=b.bookings||b.items||[];
-    refreshBadges();
+    // All five lists in ONE parallel round (was five sequential waits).
+    const [d, m, b, y, p] = await Promise.all([
+      api('/api/dashboard'),
+      api('/api/machines/list').catch(()=>({machines:[]})),
+      api('/api/bookings/list').catch(()=>({bookings:[]})),
+      api('/api/yarn/list').catch(()=>({demands:[]})),
+      api('/api/programmes/list').catch(()=>({programmes:[]})),
+    ]);
+    state.dash=d;
+    state.machines=m.machines||m.items||[];
+    state.bookings=b.bookings||b.items||[];
+    state.yarn=y.demands||y.items||y||[];
+    state.programmes=p.programmes||p.items||p||[];
+    // Badges from the data already in hand — no extra calls.
+    const open=state.yarn.filter(dd=>['waiting','partial'].includes(dd.status)).length;
+    const yb=$('yarnBadge'); yb.textContent=open? toBn(open):''; yb.classList.toggle('hidden', !open);
+    const run=state.programmes.filter(x=>x.status==='running').length;
+    const pb=$('progBadge'); pb.textContent=run? toBn(run):''; pb.classList.toggle('hidden', !run);
     const t=d.today||d; const prod=Number(t.productionKg||t.todayProductionKg||0);
     const req=Number(t.requiredKg||0); const rate=req? Math.round(prod/req*100):0;
     const ops=(d.activeOperators!=null?d.activeOperators:(state.team.filter(x=>x.role==='operator'&&x.active!==false).length));
@@ -684,27 +700,43 @@ function renderProgrammeList(){
 // Newest batches first; pick a date to see only that day's batches.
 let batchSearch='';
 let batchDate='';
+let batchTotal=0, batchTotalWeight=0, batchHasMore=false, batchOffset=0, batchLoading=false, batchSearchTimer=null;
+async function loadBatches(reset){
+  // Server-paged: 100 newest per page; date + search filter server-side.
+  if(batchLoading) return; batchLoading=true;
+  if(reset){ state.batches=[]; batchOffset=0; }
+  try{
+    const r=await api('/api/batches/list',{date:batchDate||undefined, q:batchSearch.trim()||undefined, limit:100, offset:batchOffset});
+    const rows=r.batches||[];
+    state.batches=reset? rows : state.batches.concat(rows);
+    batchTotal=r.total||0; batchTotalWeight=r.totalWeight||0; batchHasMore=!!r.hasMore;
+    batchOffset=state.batches.length;
+  }catch(e){ if(reset) state.batches=[]; }
+  batchLoading=false;
+  renderBatchList();
+}
+function batchSearchChanged(v){ batchSearch=v; clearTimeout(batchSearchTimer); batchSearchTimer=setTimeout(()=>loadBatches(true), 400); }
 async function renderBatch(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
-  try{
-    const r=await api('/api/batches/list'); state.batches=r.batches||[];
-    c.innerHTML=`<div class="row" style="margin-bottom:10px"><div style="flex:1"><input id="batchQ" placeholder="Search Batch No, Booking No, PO No or Color…" value="${esc(batchSearch)}" oninput="batchSearch=this.value;renderBatchList()"></div></div>
-    <div class="row" style="margin-bottom:10px;align-items:center"><div><label style="margin:0">Date</label><input id="batchDate" type="date" value="${esc(batchDate)}" onchange="batchDate=this.value;renderBatchList()"></div><div style="display:flex;gap:6px"><button class="btn small" onclick="batchDate=todayISO();$('batchDate').value=batchDate;renderBatchList()">Today</button><button class="btn small" onclick="batchDate='';$('batchDate').value='';renderBatchList()">All Dates</button></div></div>
+  await loadBatches(true);
+  c.innerHTML=`<div class="row" style="margin-bottom:10px"><div style="flex:1"><input id="batchQ" placeholder="Search Batch No, Booking No, PO No or Color…" value="${esc(batchSearch)}" oninput="batchSearchChanged(this.value)"></div></div>
+    <div class="row" style="margin-bottom:10px;align-items:center"><div><label style="margin:0">Date</label><input id="batchDate" type="date" value="${esc(batchDate)}" onchange="batchDate=this.value;loadBatches(true)"></div><div style="display:flex;gap:6px"><button class="btn small" onclick="batchDate=todayISO();$('batchDate').value=batchDate;loadBatches(true)">Today</button><button class="btn small" onclick="batchDate='';$('batchDate').value='';loadBatches(true)">All Dates</button></div></div>
     <div class="row" id="batchTotals" style="margin-bottom:10px"></div><div id="batchList"></div>
+    <div id="batchMore" style="margin-top:10px"></div>
     <p class="muted small" style="margin-top:6px">Sample batches come automatically from the ERP (Production &gt; Batch Creation &gt; Batch No lookup, Batch Against = Sample). No manual entry — the auto sync adds new Sample batches only. Newest batches are shown first; pick a date above to see only that day's batches.</p>`;
-    renderBatchList();
-  }catch(e){ c.innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
+  renderBatchList();
 }
 function renderBatchList(){
   const el=$('batchList'); if(!el) return;
-  const q=batchSearch.trim().toLowerCase();
-  const list=(state.batches||[]).filter(b=>(!batchDate || (b.batchDate||'')===batchDate) && (!q || [b.batchNo,b.bookingNo,b.poNo,b.colour].join(' ').toLowerCase().includes(q))).sort((a,b)=>((b.batchDate||'').localeCompare(a.batchDate||'')) || ((b.createdAt||'').localeCompare(a.createdAt||'')));
-  const totW=list.reduce((a,b)=>a+Number(b.batchWeight||0),0);
-  $('batchTotals').innerHTML=`<div class="stat"><div class="n">${list.length}</div><div class="l">Batches</div></div><div class="stat"><div class="n">${fmtKg(totW)} kg</div><div class="l">Total Batch Weight</div></div>`;
-  if(!list.length){ el.innerHTML='<div class="card"><p class="muted">No batches yet.</p></div>'; return; }
+  const list=(state.batches||[]).slice().sort((a,b)=>((b.batchDate||'').localeCompare(a.batchDate||'')) || ((b.createdAt||'').localeCompare(a.createdAt||'')));
+  $('batchTotals').innerHTML=`<div class="stat"><div class="n">${batchTotal}</div><div class="l">Batches</div></div><div class="stat"><div class="n">${fmtKg(batchTotalWeight)} kg</div><div class="l">Total Batch Weight</div></div>`;
+  if(!list.length){ el.innerHTML='<div class="card"><p class="muted">No batches yet.</p></div>'; }
+  else{
   el.innerHTML=`<div style="overflow-x:auto"><table style="white-space:nowrap">
     <tr><th>Batch No</th><th>Batch Date</th><th>PO No</th><th>Booking No</th><th>Batch Weight</th><th>Trims Weight</th><th>Batch Against</th><th>Batch For</th><th>Color</th></tr>
     ${list.map(b=>`<tr><td><b>${esc(b.batchNo)}</b></td><td>${esc(fmtDateSheet(b.batchDate))}</td><td>${esc(b.poNo)}</td><td>${esc(b.bookingNo)}</td><td style="text-align:right">${fmtKg(b.batchWeight)}</td><td style="text-align:right">${fmtKg(b.trimsWeight)}</td><td>${esc(b.batchAgainst)}</td><td>${esc(b.batchFor)}</td><td>${esc(b.colour)}</td></tr>`).join('')}</table></div>`;
+  }
+  const more=$('batchMore'); if(more) more.innerHTML=batchHasMore? `<button class="btn" onclick="loadBatches(false)">Load more (${batchTotal - state.batches.length} remaining)</button>` : '';
 }
 async function programmeDetail(id){
   const p=state.programmes.find(x=>x.id===id); if(!p) return;
