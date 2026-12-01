@@ -484,8 +484,9 @@ async function addWorker(){
   const name=$('newWorkerName').value.trim();
   const role=$('newWorkerRole').value;
   const cardNo=$('newWorkerCard').value.trim();
+  const occupied=$('newWorkerOccupied').checked?1:0;
   if(!name){ toast('Please enter the worker name.'); return; }
-  try{ await api('/api/workers/add',{name,role,cardNo}); toast('Worker added.',1); renderWorkers(); }catch(e){ toast(e.message); }
+  try{ await api('/api/workers/add',{name,role,cardNo,occupied}); toast('Worker added.',1); renderWorkers(); }catch(e){ toast(e.message); }
 }
 async function deleteWorker(id){
   if(!confirm('Delete this worker?')) return;
@@ -513,7 +514,7 @@ async function renderWorkers(){
     const occ=workers.filter(w=>w.occupied).length;
     const row=w=>{
       const occBtn = isSS()
-        ? `<button class="btn sm ${w.occupied?'warn':'ghost'}" onclick="toggleOccupied('${w.id}', ${w.occupied?1:0})">${w.occupied?'Occupied':'Free'}</button>`
+        ? `<button class="btn sm ${w.occupied?'warn':'ghost'}" onclick="toggleOccupied('${w.id}', ${w.occupied?1:0})">${w.occupied?'Occupied':'Occupy'}</button>`
         : `<span class="badge ${w.occupied?'b-amber':'b-green'}">${w.occupied?'Occupied':'Free'}</span>`;
       if(editingWorkerId===w.id) return `<div style="padding:7px 0;border-bottom:1px solid var(--line)">
         <div class="row" style="flex-wrap:wrap">
@@ -531,6 +532,7 @@ async function renderWorkers(){
         <input id="newWorkerName" placeholder="Name" style="max-width:180px">
         <select id="newWorkerRole" style="max-width:130px"><option value="operator">Operator</option><option value="helper">Helper</option></select>
         <input id="newWorkerCard" placeholder="Card Number" style="max-width:160px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="newWorkerOccupied" style="width:auto"> Occupied</label>
         <button class="btn sm" onclick="addWorker()">Add Worker</button></div>`
       : '<div class="note">Only Sample Supervisor can add workers.</div>'}
       <h4 style="margin:12px 0 4px">Operators <span class="muted small">(${toBn(ops.length)})</span></h4>
