@@ -551,7 +551,7 @@ async function renderFloorStatus(){
       const m1=a.machine1?`${esc(a.machine1.floor||'')} #${esc(a.machine1.machineNo)} · ${esc(a.machine1.dia||'—')}×${esc(a.machine1.gauge||'—')} <span class="badge ${a.machine1.status==='running'?'b-green':''}">${a.machine1.status==='running'?'Running':'Stopped'}</span>`:'—';
       const m2=a.machine2?`${esc(a.machine2.floor||'')} #${esc(a.machine2.machineNo)} · ${esc(a.machine2.dia||'—')}×${esc(a.machine2.gauge||'—')} <span class="badge ${a.machine2.status==='running'?'b-green':''}">${a.machine2.status==='running'?'Running':'Stopped'}</span>`:'';
       return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)">
-        <span><b>${esc(a.workerName)}</b> <span class="muted small">· Card No: ${esc(a.workerCardNo||'—')}</span><br><span class="small">${m1}${m2?` <b>+</b> ${m2}`:''}</span></span>
+        <span><b>${esc(a.workerName)}</b> <span class="badge b-green">Present</span> <span class="muted small">· Card No: ${esc(a.workerCardNo||'—')}</span><br><span class="small">${m1}${m2?` <b>+</b> ${m2}`:''}</span></span>
         ${isSS()?`<span class="row"><button class="btn sm ghost" onclick="editAssignment('${a.id}')">Edit</button><button class="btn sm ghost" onclick="deleteAssignment('${a.id}')">Delete</button></span>`:''}
       </div>`;
     }).join('') : '<p class="muted">No operator assigned yet.</p>';
@@ -569,7 +569,7 @@ async function renderFloorStatus(){
           <option value="B"${fsBlock==='B'?' selected':''}>Block B</option>
         </select>
       </div>
-      <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(total)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(total-run)}</b></div>
+      <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(total)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(total-run)}</b> · Operators Present: <b>${toBn(asgList.length)}</b></div>
       ${asgForm}
       <h4 style="margin:12px 0 4px">Operator Assignments <span class="muted small">(${toBn(asgList.length)})</span></h4>
       ${asgRows}
@@ -642,7 +642,7 @@ async function renderWorkers(){
           <button class="btn sm" onclick="saveWorker('${w.id}')">Save</button>
           <button class="btn sm ghost" onclick="cancelEditWorker()">Cancel</button>
         </div></div>`;
-      return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span></span><span class="row">${occBtn}${isSS()?`<button class="btn sm ghost" onclick="editWorker('${w.id}')">Edit</button><button class="btn sm ghost" onclick="deleteWorker('${w.id}')">Delete</button>`:''}</span></div>`;
+      return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span>${w.role==='operator'?` <span class="badge ${w.present?'b-green':'b-grey'}">${w.present?'Present':'Absent'}</span>`:''}</span><span class="row">${occBtn}${isSS()?`<button class="btn sm ghost" onclick="editWorker('${w.id}')">Edit</button><button class="btn sm ghost" onclick="deleteWorker('${w.id}')">Delete</button>`:''}</span></div>`;
     };
     c.innerHTML=`<div class="card"><h3>👷 Workers</h3>
       <div class="muted" style="margin-bottom:10px">Operators: <b>${toBn(ops.length)}</b> · Helpers: <b>${toBn(helps.length)}</b> · Occupied: <b>${toBn(occ)}</b></div>
