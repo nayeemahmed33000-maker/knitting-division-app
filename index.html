@@ -363,23 +363,47 @@ async function renderDashboard(){
       <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
     </div>
     <div class="card"><h3>🖥️ Machines</h3>
-      ${state.machines.length? state.machines.map(mc=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
-        <span><b>${esc(mc.machineNo||mc.no||mc.name||'')}</b> <span class="badge ${mc.status==='running'?'b-green':'b-red'}">${mc.status==='running'?'Running':'Stopped'}</span></span>
-        <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="toggleMachine('${mc.id}', '${mc.status==='running'?'stopped':'running'}')">${mc.status==='running'?'Stop':'Start'}</button></div>`).join('') : '<p class="muted">No machines added yet.</p>'}
-      <div class="row" style="margin-top:12px"><input id="newMachineNo" placeholder="Machine No. (e.g. M-12)" style="max-width:220px">
-      <button class="btn sm" ${isGM()?'disabled':''} onclick="addMachine()">Add Machine</button></div>
+      ${state.machines.length? state.machines.map(machineRowHTML).join('') : '<p class="muted">No machines added yet.</p>'}
+      ${machineAddFormHTML()}
     </div>
     <div class="card"><h3>🕒 Latest Work Updates</h3>
       ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">No updates yet.</p>'}
     </div>`;
   }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
+function machineRowHTML(mc){
+  const bits=[];
+  if(mc.dia) bits.push('Dia '+esc(mc.dia));
+  if(mc.gauge) bits.push('Gauge '+esc(mc.gauge));
+  if(mc.floor) bits.push(esc(mc.floor));
+  return `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
+    <span><b>${esc(mc.machineNo||mc.no||mc.name||'')}</b>${bits.length?' <span class="muted small">· '+bits.join(' · ')+'</span>':''} <span class="badge ${mc.status==='running'?'b-green':'b-red'}">${mc.status==='running'?'Running':'Stopped'}</span></span>
+    <span class="row" style="gap:6px">
+      <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="toggleMachine('${mc.id}', '${mc.status==='running'?'stopped':'running'}')">${mc.status==='running'?'Stop':'Start'}</button>
+      <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="deleteMachine('${mc.id}')">Delete</button>
+    </span></div>`;
+}
+function machineAddFormHTML(){
+  return `<div class="row" style="margin-top:12px;flex-wrap:wrap">
+    <input id="newMachineNo" placeholder="Machine No. (e.g. M-12)" style="max-width:130px">
+    <input id="newMachineDia" placeholder="Dia (e.g. 30)" style="max-width:100px">
+    <input id="newMachineGauge" placeholder="Gauge (e.g. 24)" style="max-width:110px">
+    <select id="newMachineFloor" style="max-width:110px"><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option></select>
+    <button class="btn sm" ${isGM()?'disabled':''} onclick="addMachine()">Add Machine</button></div>`;
+}
 async function addMachine(){
   const no=$('newMachineNo').value.trim(); if(!no) return toast('Enter a machine number.');
-  try{ await api('/api/machines/add',{machineNo:no}); toast('Machine added.',1); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
+  const dia=$('newMachineDia').value.trim(); if(!dia) return toast('Enter the Dia.');
+  const gauge=$('newMachineGauge').value.trim(); if(!gauge) return toast('Enter the Gauge.');
+  const floor=$('newMachineFloor').value;
+  try{ await api('/api/machines/add',{machineNo:no,dia,gauge,floor}); toast('Machine added.',1); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
 }
 async function toggleMachine(id,status){
   try{ await api('/api/machines/set-status',{machineId:id,status}); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
+}
+async function deleteMachine(id){
+  if(!confirm('Delete this machine?')) return;
+  try{ await api('/api/machines/delete',{machineId:id}); toast('Machine deleted.',1); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
 }
 
 /* ===== MACHINE ===== */
@@ -389,13 +413,17 @@ async function renderMachine(){
     const r=await api('/api/machines/list');
     state.machines=r.machines||r.items||[];
     const run=state.machines.filter(x=>x.status==='running').length;
+    const FLOORS=['Unit-1','Unit-2','Unit-3'];
+    const groups=FLOORS.map(f=>({floor:f, list:state.machines.filter(m=>(m.floor||'')===f)}));
+    const noFloor=state.machines.filter(m=>!(m.floor||'') || !FLOORS.includes(m.floor));
+    if(noFloor.length) groups.push({floor:'No Floor', list:noFloor});
     c.innerHTML=`<div class="card"><h3>⚙️ Machines</h3>
       <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(state.machines.length)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(state.machines.length-run)}</b></div>
-      ${state.machines.length? state.machines.map(mc=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
-        <span><b>${esc(mc.machineNo||mc.no||mc.name||'')}</b> <span class="badge ${mc.status==='running'?'b-green':'b-red'}">${mc.status==='running'?'Running':'Stopped'}</span></span>
-        <button class="btn sm ghost" ${isGM()?'disabled':''} onclick="toggleMachine('${mc.id}', '${mc.status==='running'?'stopped':'running'}')">${mc.status==='running'?'Stop':'Start'}</button></div>`).join('') : '<p class="muted">No machines added yet.</p>'}
-      <div class="row" style="margin-top:12px"><input id="newMachineNo" placeholder="Machine No. (e.g. M-12)" style="max-width:220px">
-      <button class="btn sm" ${isGM()?'disabled':''} onclick="addMachine()">Add Machine</button></div>
+      ${state.machines.length? groups.filter(g=>g.list.length).map(g=>{
+        const gr=g.list.filter(x=>x.status==='running').length;
+        return `<h4 style="margin:12px 0 4px">${esc(g.floor)} <span class="muted small">(${toBn(g.list.length)} · Running ${toBn(gr)})</span></h4>`+g.list.map(machineRowHTML).join('');
+      }).join('') : '<p class="muted">No machines added yet.</p>'}
+      ${machineAddFormHTML()}
     </div>`;
   }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
