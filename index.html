@@ -167,6 +167,7 @@ th{background:#f4f6ea;font-weight:700}
     <div class="brand"><img src="logo.jpg" class="brand-logo" alt="Chaity Group"><div><b>Knitting Division</b><span>Chaity Composite Ltd.</span></div></div>
     <button class="nav-item" data-page="dashboard" onclick="go('dashboard')">🏠 Dashboard</button>
     <button class="nav-item" data-page="machine" onclick="go('machine')">⚙️ Machine</button>
+    <button class="nav-item" data-page="floorstatus" onclick="go('floorstatus')">🏭 Floor Status</button>
     <button class="nav-item" data-page="booking" onclick="go('booking')">📋 Booking</button>
     <button class="nav-item" data-page="programme" onclick="go('programme')">🧶 Programme <span class="cnt hidden" id="progBadge"></span></button>
     <button class="nav-item" data-page="batch" onclick="go('batch')">🎨 Batch</button>
@@ -304,7 +305,7 @@ async function logout(){
 }
 
 /* ===== ROUTER / SHELL ===== */
-const TITLES={dashboard:'Dashboard',machine:'Machine',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',team:'Team',knitcard:'Knit Card'};
+const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',team:'Team',knitcard:'Knit Card'};
 function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
@@ -313,7 +314,7 @@ function go(page){
   closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
   $('pageTitle').textContent=TITLES[page]||'';
-  ({dashboard:renderDashboard, machine:renderMachine, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, knitcard:renderKnitCard}[page]||renderDashboard)();
+  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, knitcard:renderKnitCard}[page]||renderDashboard)();
 }
 async function refreshBadges(){
   // Both badge counts in ONE parallel round (was two sequential calls).
@@ -425,6 +426,35 @@ async function renderMachine(){
       ${state.machines.length? groups.filter(g=>g.list.length).map(g=>{
         const gr=g.list.filter(x=>x.status==='running').length;
         return `<h4 style="margin:12px 0 4px">${esc(g.floor)} <span class="muted small">(${toBn(g.list.length)} · Running ${toBn(gr)})</span></h4>`+g.list.map(machineRowHTML).join('');
+      }).join('') : '<p class="muted">No machines added yet.</p>'}
+    </div>`;
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+
+/* ===== FLOOR STATUS ===== */
+async function renderFloorStatus(){
+  const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
+  try{
+    const r=await api('/api/machines/list');
+    const machines=r.machines||r.items||[];
+    const FLOORS=['Unit-1','Unit-2','Unit-3'];
+    const groups=FLOORS.map(f=>({floor:f, list:machines.filter(m=>(m.floor||'')===f)}));
+    const noFloor=machines.filter(m=>!(m.floor||'') || !FLOORS.includes(m.floor));
+    if(noFloor.length) groups.push({floor:'No Floor', list:noFloor});
+    const total=machines.length, run=machines.filter(x=>x.status==='running').length;
+    c.innerHTML=`<div class="card"><h3>🏭 Floor Status</h3>
+      <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(total)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(total-run)}</b></div>
+      ${machines.length? groups.filter(g=>g.list.length).map(g=>{
+        const gr=g.list.filter(x=>x.status==='running').length;
+        const pct=g.list.length? Math.round(gr/g.list.length*100):0;
+        const brands={}; g.list.forEach(m=>{ const b=(m.brand||'—').trim()||'—'; brands[b]=(brands[b]||0)+1; });
+        const brandLine=Object.entries(brands).sort((a,b)=>b[1]-a[1]).map(([b,n])=>`${esc(b)}: <b>${toBn(n)}</b>`).join(' · ');
+        return `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><b>${esc(g.floor)}</b><span class="muted small">Total ${toBn(g.list.length)} · Running ${toBn(gr)} · Stopped ${toBn(g.list.length-gr)}</span></div>
+          <div class="progress"><div style="width:${pct}%"></div></div>
+          <div class="muted small">Running ${toBn(pct)}%</div>
+          <div class="small" style="margin-top:4px">${brandLine}</div>
+        </div>`;
       }).join('') : '<p class="muted">No machines added yet.</p>'}
     </div>`;
   }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
