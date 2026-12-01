@@ -441,7 +441,7 @@ let asgOps=[], asgMachines=[], asgList=[];
 let asgWorkerId='', asgOpQuery='', asgM1='', asgM2='', asgEditId='', asgPickSlot=1;
 function asgMachineLabel(id, slot){
   const m=asgMachines.find(x=>x.id===id);
-  if(!m) return slot===1?'Machine 1':'Machine 2 (optional)';
+  if(!m) return slot===1?'Machine 1':'Machine 2';
   return `${m.floor||''} #${m.machineNo} · ${m.dia||'—'}×${m.gauge||'—'}${m.brand?' · '+m.brand:''}`;
 }
 function asgMcAssignedTo(mid){
