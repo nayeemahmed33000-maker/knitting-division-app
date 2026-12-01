@@ -375,6 +375,7 @@ function machineRowHTML(mc){
   const bits=[];
   if(mc.dia) bits.push('Dia '+esc(mc.dia));
   if(mc.gauge) bits.push('Gauge '+esc(mc.gauge));
+  if(mc.brand) bits.push(esc(mc.brand));
   if(mc.floor) bits.push(esc(mc.floor));
   return `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
     <span><b>${esc(mc.machineNo||mc.no||mc.name||'')}</b>${bits.length?' <span class="muted small">· '+bits.join(' · ')+'</span>':''} <span class="badge ${mc.status==='running'?'b-green':'b-red'}">${mc.status==='running'?'Running':'Stopped'}</span></span>
@@ -388,6 +389,7 @@ function machineAddFormHTML(){
     <input id="newMachineNo" placeholder="Machine No. (e.g. M-12)" style="max-width:130px">
     <input id="newMachineDia" placeholder="Dia (e.g. 30)" style="max-width:100px">
     <input id="newMachineGauge" placeholder="Gauge (e.g. 24)" style="max-width:110px">
+    <input id="newMachineBrand" placeholder="Brand (optional)" style="max-width:130px">
     <select id="newMachineFloor" style="max-width:110px"><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option></select>
     <button class="btn sm" ${isGM()?'disabled':''} onclick="addMachine()">Add Machine</button></div>`;
 }
@@ -395,8 +397,9 @@ async function addMachine(){
   const no=$('newMachineNo').value.trim(); if(!no) return toast('Enter a machine number.');
   const dia=$('newMachineDia').value.trim(); if(!dia) return toast('Enter the Dia.');
   const gauge=$('newMachineGauge').value.trim(); if(!gauge) return toast('Enter the Gauge.');
+  const brand=$('newMachineBrand').value.trim();
   const floor=$('newMachineFloor').value;
-  try{ await api('/api/machines/add',{machineNo:no,dia,gauge,floor}); toast('Machine added.',1); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
+  try{ await api('/api/machines/add',{machineNo:no,dia,gauge,brand,floor}); toast('Machine added.',1); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
 }
 async function toggleMachine(id,status){
   try{ await api('/api/machines/set-status',{machineId:id,status}); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
