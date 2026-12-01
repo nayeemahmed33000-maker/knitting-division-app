@@ -484,8 +484,8 @@ async function addWorker(){
   const name=$('newWorkerName').value.trim();
   const role=$('newWorkerRole').value;
   const cardNo=$('newWorkerCard').value.trim();
-  const occupied=$('newWorkerOccupied').checked?1:0;
-  const occupiedNote=occupied?$('newWorkerNote').value.trim():'';
+  const occupiedNote=$('newWorkerNote').value.trim();
+  const occupied=occupiedNote?1:0;
   if(!name){ toast('Please enter the worker name.'); return; }
   try{ await api('/api/workers/add',{name,role,cardNo,occupied,occupiedNote}); toast('Worker added.',1); renderWorkers(); }catch(e){ toast(e.message); }
 }
@@ -497,18 +497,17 @@ async function toggleOccupied(id, current){
   try{ await api('/api/workers/set-occupied',{workerId:id, occupied: current?0:1}); renderWorkers(); }catch(e){ toast(e.message); }
 }
 let editingWorkerId=null;
-let editOccupyFirst=false;
-function occupyWorker(id){ editingWorkerId=id; editOccupyFirst=true; renderWorkers(); }
-function editWorker(id){ editingWorkerId=id; editOccupyFirst=false; renderWorkers(); }
-function cancelEditWorker(){ editingWorkerId=null; editOccupyFirst=false; renderWorkers(); }
+function occupyWorker(id){ editingWorkerId=id; renderWorkers(); }
+function editWorker(id){ editingWorkerId=id; renderWorkers(); }
+function cancelEditWorker(){ editingWorkerId=null; renderWorkers(); }
 async function saveWorker(id){
   const name=$('editName-'+id).value.trim();
   const role=$('editRole-'+id).value;
   const cardNo=$('editCard-'+id).value.trim();
-  const occupied=$('editOccupied-'+id).checked?1:0;
-  const occupiedNote=occupied?$('editNote-'+id).value.trim():'';
+  const occupiedNote=$('editNote-'+id).value.trim();
+  const occupied=occupiedNote?1:0;
   if(!name){ toast('Please enter the worker name.'); return; }
-  try{ await api('/api/workers/update',{workerId:id,name,role,cardNo,occupied,occupiedNote}); editingWorkerId=null; editOccupyFirst=false; toast('Worker updated.',1); renderWorkers(); }catch(e){ toast(e.message); }
+  try{ await api('/api/workers/update',{workerId:id,name,role,cardNo,occupied,occupiedNote}); editingWorkerId=null; toast('Worker updated.',1); renderWorkers(); }catch(e){ toast(e.message); }
 }
 async function renderWorkers(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
@@ -529,8 +528,7 @@ async function renderWorkers(){
           <input id="editName-${w.id}" value="${esc(w.name)}" style="max-width:180px">
           <select id="editRole-${w.id}" style="max-width:130px"><option value="operator"${w.role==='operator'?' selected':''}>Operator</option><option value="helper"${w.role==='helper'?' selected':''}>Helper</option></select>
           <input id="editCard-${w.id}" value="${esc(w.cardNo||'')}" placeholder="Card Number" style="max-width:160px">
-          <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="editOccupied-${w.id}" style="width:auto"${(editOccupyFirst||w.occupied)?' checked':''}> Occupied</label>
-          <input id="editNote-${w.id}" value="${esc(w.occupiedNote||'')}" placeholder="Kon kaj kortese" style="max-width:200px">
+          <input id="editNote-${w.id}" value="${esc(w.occupiedNote||'')}" placeholder="Occupied" style="max-width:200px">
           <button class="btn sm" onclick="saveWorker('${w.id}')">Save</button>
           <button class="btn sm ghost" onclick="cancelEditWorker()">Cancel</button>
         </div></div>`;
@@ -542,8 +540,7 @@ async function renderWorkers(){
         <input id="newWorkerName" placeholder="Name" style="max-width:180px">
         <select id="newWorkerRole" style="max-width:130px"><option value="operator">Operator</option><option value="helper">Helper</option></select>
         <input id="newWorkerCard" placeholder="Card Number" style="max-width:160px">
-        <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="newWorkerOccupied" style="width:auto"> Occupied</label>
-        <input id="newWorkerNote" placeholder="Kon kaj kortese likhun" style="max-width:200px">
+        <input id="newWorkerNote" placeholder="Occupied" style="max-width:200px">
         <button class="btn sm" onclick="addWorker()">Add Worker</button></div>`
       : '<div class="note">Only Sample Supervisor can add workers.</div>'}
       <h4 style="margin:12px 0 4px">Operators <span class="muted small">(${toBn(ops.length)})</span></h4>
