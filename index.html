@@ -293,11 +293,13 @@ function enterApp(){
   $('sideUserName').textContent=state.me.name||'—';
   $('sideUserRole').textContent=roleBn(state.me.role);
   $('teamNav').classList.toggle('hidden', !isSS());
-  go('dashboard');
+  // A refresh must land back on the page he was on, not always Dashboard.
+  let saved=''; try{ saved=localStorage.getItem('knit_page')||''; }catch(e){}
+  go(TITLES[saved] ? saved : 'dashboard');
 }
 async function logout(){
   try{ await api('/api/logout'); }catch{}
-  state.token=''; state.me=null; localStorage.removeItem('knit_token');
+  state.token=''; state.me=null; localStorage.removeItem('knit_token'); localStorage.removeItem('knit_page');
   location.reload();
 }
 
@@ -307,7 +309,8 @@ function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classLis
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
   if(page==='team' && !isSS()){ toast('Only Sample Supervisor can view this page.'); return; }
-  state.page=page; closeDrawer();
+  state.page=page; try{ localStorage.setItem('knit_page', page); }catch(e){}
+  closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
   $('pageTitle').textContent=TITLES[page]||'';
   ({dashboard:renderDashboard, machine:renderMachine, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, knitcard:renderKnitCard}[page]||renderDashboard)();
