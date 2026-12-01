@@ -174,6 +174,7 @@ th{background:#f4f6ea;font-weight:700}
     <button class="nav-item" data-page="yarn" onclick="go('yarn')">🧵 Yarn Demand <span class="cnt hidden" id="yarnBadge"></span></button>
     <button class="nav-item" data-page="knitcard" onclick="go('knitcard')">🗂️ Knit Card</button>
     <button class="nav-item hidden" data-page="team" id="teamNav" onclick="go('team')">👥 Team</button>
+    <button class="nav-item" data-page="workers" onclick="go('workers')">👷 Workers</button>
     <div class="side-user">
       <b id="sideUserName">—</b>
       <span id="sideUserRole">—</span>
@@ -305,7 +306,7 @@ async function logout(){
 }
 
 /* ===== ROUTER / SHELL ===== */
-const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',team:'Team',knitcard:'Knit Card'};
+const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',team:'Team',workers:'Workers',knitcard:'Knit Card'};
 function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
@@ -314,7 +315,7 @@ function go(page){
   closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
   $('pageTitle').textContent=TITLES[page]||'';
-  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, knitcard:renderKnitCard}[page]||renderDashboard)();
+  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, workers:renderWorkers, knitcard:renderKnitCard}[page]||renderDashboard)();
 }
 async function refreshBadges(){
   // Both badge counts in ONE parallel round (was two sequential calls).
@@ -474,6 +475,41 @@ async function renderFloorStatus(){
           <div class="small" style="margin-top:4px">${brandLine}</div>
         </div>`;
       }).join('') : '<p class="muted">No machines match this filter.</p>'}
+    </div>`;
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+
+/* ===== WORKERS (Operator / Helper name + card number) ===== */
+async function addWorker(){
+  const name=$('newWorkerName').value.trim();
+  const role=$('newWorkerRole').value;
+  const cardNo=$('newWorkerCard').value.trim();
+  if(!name){ toast('Please enter the worker name.'); return; }
+  try{ await api('/api/workers/add',{name,role,cardNo}); toast('Worker added.',1); renderWorkers(); }catch(e){ toast(e.message); }
+}
+async function deleteWorker(id){
+  if(!confirm('Delete this worker?')) return;
+  try{ await api('/api/workers/delete',{workerId:id}); toast('Worker deleted.',1); renderWorkers(); }catch(e){ toast(e.message); }
+}
+async function renderWorkers(){
+  const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
+  try{
+    const r=await api('/api/workers/list');
+    const workers=r.workers||[];
+    const ops=workers.filter(w=>w.role==='operator'), helps=workers.filter(w=>w.role==='helper');
+    const row=w=>`<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span></span>${isSS()?`<button class="btn sm ghost" onclick="deleteWorker('${w.id}')">Delete</button>`:''}</div>`;
+    c.innerHTML=`<div class="card"><h3>👷 Workers</h3>
+      <div class="muted" style="margin-bottom:10px">Operators: <b>${toBn(ops.length)}</b> · Helpers: <b>${toBn(helps.length)}</b></div>
+      ${isSS()? `<div class="row" style="margin-bottom:12px;flex-wrap:wrap">
+        <input id="newWorkerName" placeholder="Name" style="max-width:180px">
+        <select id="newWorkerRole" style="max-width:130px"><option value="operator">Operator</option><option value="helper">Helper</option></select>
+        <input id="newWorkerCard" placeholder="Card Number" style="max-width:160px">
+        <button class="btn sm" onclick="addWorker()">Add Worker</button></div>`
+      : '<div class="note">Only Sample Supervisor can add workers.</div>'}
+      <h4 style="margin:12px 0 4px">Operators <span class="muted small">(${toBn(ops.length)})</span></h4>
+      ${ops.length? ops.map(row).join('') : '<p class="muted">No operators added yet.</p>'}
+      <h4 style="margin:12px 0 4px">Helpers <span class="muted small">(${toBn(helps.length)})</span></h4>
+      ${helps.length? helps.map(row).join('') : '<p class="muted">No helpers added yet.</p>'}
     </div>`;
   }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
