@@ -219,10 +219,13 @@ document.addEventListener('input', e=>{
 
 /* ===== one API helper: every call POSTs JSON {token,...} ===== */
 async function api(path, body){
-  const res = await fetch(API + path, {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify(Object.assign({token: state.token}, body||{}))});
-  let data=null; try{ data=await res.json(); }catch{ throw new Error('Could not read the server response'); }
-  if(!res.ok || data.error) throw new Error(data.error || data.message || ('Server error ('+res.status+')'));
+  let res;
+  try{
+    res = await fetch(API + path, {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(Object.assign({token: state.token}, body||{}))});
+  }catch{ const e=new Error('Could not reach the server — check your connection and try again.'); e.network=true; throw e; }
+  let data=null; try{ data=await res.json(); }catch{ const e=new Error('Could not read the server response'); e.status=res.status; throw e; }
+  if(!res.ok || data.error){ const e=new Error(data.error || data.message || ('Server error ('+res.status+')')); e.status=res.status; throw e; }
   return data;
 }
 function toast(msg, ok){
@@ -242,8 +245,23 @@ async function boot(){
   $('setupRole').innerHTML = Object.keys(ROLES).map(k=>'<option value="'+k+'">'+ROLES[k]+'</option>').join('');
   $('setupRole').value='sample_supervisor';
   if(state.token){
+    // Hide the login screen at once and show the app shell while the saved
+    // login is checked in the background — a refresh must never flash the
+    // login form at a signed-in user.
+    $('loginScreen').style.display='none'; $('app').style.display='block';
+    $('content').innerHTML='<p class="muted">Loading…</p>';
     try{ const r=await api('/api/me'); state.me=r.member||r.me||r.user||r; enterApp(); return; }
-    catch(e){ state.token=''; localStorage.removeItem('knit_token'); }
+    catch(e){
+      if(e.status===401||e.status===403){
+        // The session is really gone (expired, PIN reset or signed out) — forget it.
+        state.token=''; localStorage.removeItem('knit_token');
+        $('app').style.display='none'; $('loginScreen').style.display='flex';
+        return;
+      }
+      // Network trouble only — KEEP the saved login, so the next refresh (or a tap below) signs straight back in.
+      $('content').innerHTML='<div class="err" style="display:block">Could not reach the server — check your connection and try again.</div><button class="btn" onclick="boot()">Try again</button>';
+      return;
+    }
   }
   // check whether any account exists (backend: /api/me without token -> setup_required)
   try{ const r=await fetch(API+'/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(x=>x.json());
