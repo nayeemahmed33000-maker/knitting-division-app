@@ -491,13 +491,33 @@ async function deleteWorker(id){
   if(!confirm('Delete this worker?')) return;
   try{ await api('/api/workers/delete',{workerId:id}); toast('Worker deleted.',1); renderWorkers(); }catch(e){ toast(e.message); }
 }
+let editingWorkerId=null;
+function editWorker(id){ editingWorkerId=id; renderWorkers(); }
+function cancelEditWorker(){ editingWorkerId=null; renderWorkers(); }
+async function saveWorker(id){
+  const name=$('editName-'+id).value.trim();
+  const role=$('editRole-'+id).value;
+  const cardNo=$('editCard-'+id).value.trim();
+  if(!name){ toast('Please enter the worker name.'); return; }
+  try{ await api('/api/workers/update',{workerId:id,name,role,cardNo}); editingWorkerId=null; toast('Worker updated.',1); renderWorkers(); }catch(e){ toast(e.message); }
+}
 async function renderWorkers(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
   try{
     const r=await api('/api/workers/list');
     const workers=r.workers||[];
     const ops=workers.filter(w=>w.role==='operator'), helps=workers.filter(w=>w.role==='helper');
-    const row=w=>`<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span></span>${isSS()?`<button class="btn sm ghost" onclick="deleteWorker('${w.id}')">Delete</button>`:''}</div>`;
+    const row=w=>{
+      if(editingWorkerId===w.id) return `<div style="padding:7px 0;border-bottom:1px solid var(--line)">
+        <div class="row" style="flex-wrap:wrap">
+          <input id="editName-${w.id}" value="${esc(w.name)}" style="max-width:180px">
+          <select id="editRole-${w.id}" style="max-width:130px"><option value="operator"${w.role==='operator'?' selected':''}>Operator</option><option value="helper"${w.role==='helper'?' selected':''}>Helper</option></select>
+          <input id="editCard-${w.id}" value="${esc(w.cardNo||'')}" placeholder="Card Number" style="max-width:160px">
+          <button class="btn sm" onclick="saveWorker('${w.id}')">Save</button>
+          <button class="btn sm ghost" onclick="cancelEditWorker()">Cancel</button>
+        </div></div>`;
+      return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span></span>${isSS()?`<span class="row"><button class="btn sm ghost" onclick="editWorker('${w.id}')">Edit</button><button class="btn sm ghost" onclick="deleteWorker('${w.id}')">Delete</button></span>`:''}</div>`;
+    };
     c.innerHTML=`<div class="card"><h3>👷 Workers</h3>
       <div class="muted" style="margin-bottom:10px">Operators: <b>${toBn(ops.length)}</b> · Helpers: <b>${toBn(helps.length)}</b></div>
       ${isSS()? `<div class="row" style="margin-bottom:12px;flex-wrap:wrap">
