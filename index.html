@@ -437,17 +437,124 @@ async function renderMachine(){
 
 /* ===== FLOOR STATUS ===== */
 let fsUnit='all', fsBlock='all';
+let asgOps=[], asgMachines=[], asgList=[];
+let asgWorkerId='', asgOpQuery='', asgM1='', asgM2='', asgEditId='', asgPickSlot=1;
+function asgMachineLabel(id, slot){
+  const m=asgMachines.find(x=>x.id===id);
+  if(!m) return slot===1?'Machine 1':'Machine 2 (optional)';
+  return `${m.floor||''} #${m.machineNo} · ${m.dia||'—'}×${m.gauge||'—'}${m.brand?' · '+m.brand:''}`;
+}
+function asgMcAssignedTo(mid){
+  const a=asgList.find(x=>(x.machine1&&x.machine1.id===mid)||(x.machine2&&x.machine2.id===mid));
+  return a||null;
+}
+function asgOpSearch(q){
+  asgOpQuery=q;
+  const box=$('asgOpList'); if(!box) return;
+  const query=(q||'').toLowerCase().trim();
+  const ops=asgOps.filter(w=>w.role==='operator').filter(w=>!query||(w.name||'').toLowerCase().includes(query)||(w.cardNo||'').toLowerCase().includes(query)).slice(0,8);
+  box.innerHTML=ops.length? ops.map(w=>`<div style="padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--line)" onmousedown="asgOpPick('${w.id}')"><b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span></div>`).join('') : '<div class="muted small" style="padding:8px 10px">No operator found.</div>';
+  box.style.display='block';
+}
+function asgOpPick(id){
+  const w=asgOps.find(x=>x.id===id); if(!w) return;
+  asgWorkerId=id; asgOpQuery=`${w.name} · Card No: ${w.cardNo||'—'}`;
+  const inp=$('asgOpInput'); if(inp) inp.value=asgOpQuery;
+  const box=$('asgOpList'); if(box) box.style.display='none';
+}
+function asgMcSearchRender(q){
+  const query=(q||'').toLowerCase().trim();
+  const list=$('asgMcList'); if(!list) return;
+  const rows=asgMachines.filter(m=>!query||(m.machineNo||'').toLowerCase().includes(query)||(m.floor||'').toLowerCase().includes(query)||(m.brand||'').toLowerCase().includes(query));
+  list.innerHTML=rows.length? rows.map(m=>{
+    const a=asgMcAssignedTo(m.id);
+    const taken=a&&a.workerId!==asgWorkerId;
+    return `<div style="padding:8px 10px;border-bottom:1px solid var(--line);${taken?'opacity:.55':''}">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+        <span><b>${esc(m.floor||'')} #${esc(m.machineNo)}</b> <span class="muted small">· ${esc(m.dia||'—')}×${esc(m.gauge||'—')}${m.brand?' · '+esc(m.brand):''}${m.block?' · Block '+esc(m.block):''}</span> <span class="badge ${m.status==='running'?'b-green':''}">${m.status==='running'?'Running':'Stopped'}</span>${taken?` <span class="muted small">· Assigned: ${esc(a.workerName)}</span>`:''}</span>
+        ${taken?'':`<button class="btn sm" onclick="asgPickMachine(${asgPickSlot},'${m.id}')">Select</button>`}
+      </div></div>`;
+  }).join('') : '<p class="muted">No machine found.</p>';
+}
+function openMachinePicker(slot){
+  asgPickSlot=slot;
+  openModal(`<h3>Machine Select Korun</h3>
+    <input id="asgMcSearch" placeholder="Machine khujun — number, floor, brand" oninput="asgMcSearchRender(this.value)" style="margin-bottom:8px">
+    <div id="asgMcList" style="max-height:60vh;overflow-y:auto"></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="closeModal()">Close</button></div>`);
+  asgMcSearchRender('');
+  setTimeout(()=>{ const s=$('asgMcSearch'); if(s) s.focus(); }, 50);
+}
+function asgPickMachine(slot, id){
+  if(slot===2&&id===asgM1){ toast('Please select two different machines'); return; }
+  if(slot===1&&id===asgM2){ toast('Please select two different machines'); return; }
+  if(slot===1) asgM1=id; else asgM2=id;
+  closeModal();
+  const b1=$('asgM1Box'), b2=$('asgM2Box');
+  if(b1) b1.textContent=asgMachineLabel(asgM1,1);
+  if(b2) b2.textContent=asgMachineLabel(asgM2,2);
+}
+async function saveAssignment(){
+  if(!asgWorkerId){ toast('Please select an operator.'); return; }
+  if(!asgM1){ toast('Please select a machine'); return; }
+  try{
+    await api('/api/assignments/save',{assignmentId:asgEditId||undefined,workerId:asgWorkerId,machine1Id:asgM1,machine2Id:asgM2||null});
+    toast(asgEditId?'Assignment updated.':'Assignment saved.',1);
+    asgWorkerId=''; asgOpQuery=''; asgM1=''; asgM2=''; asgEditId='';
+    renderFloorStatus();
+  }catch(e){ toast(e.message); }
+}
+function editAssignment(id){
+  const a=asgList.find(x=>x.id===id); if(!a) return;
+  asgEditId=a.id; asgWorkerId=a.workerId; asgOpQuery=`${a.workerName} · Card No: ${a.workerCardNo||'—'}`;
+  asgM1=a.machine1?a.machine1.id:''; asgM2=a.machine2?a.machine2.id:'';
+  renderFloorStatus(); window.scrollTo(0,0);
+}
+function clearAsgForm(){ asgWorkerId=''; asgOpQuery=''; asgM1=''; asgM2=''; asgEditId=''; renderFloorStatus(); }
+async function deleteAssignment(id){
+  if(!confirm('Delete this assignment?')) return;
+  try{ await api('/api/assignments/delete',{assignmentId:id}); toast('Assignment deleted.',1); if(asgEditId===id){ asgWorkerId=''; asgOpQuery=''; asgM1=''; asgM2=''; asgEditId=''; } renderFloorStatus(); }catch(e){ toast(e.message); }
+}
 async function renderFloorStatus(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
   try{
-    const r=await api('/api/machines/list');
-    const all=r.machines||r.items||[];
+    const [mr, wr, ar]=await Promise.all([
+      api('/api/machines/list'),
+      api('/api/workers/list').catch(()=>({workers:[]})),
+      api('/api/assignments/list').catch(()=>({assignments:[]}))
+    ]);
+    const all=mr.machines||mr.items||[];
+    asgMachines=all; asgOps=(wr.workers||[]); asgList=(ar.assignments||[]);
     const machines=all.filter(m=>(fsUnit==='all'||(m.floor||'')===fsUnit)&&(fsBlock==='all'||(m.block||'')===fsBlock));
     const FLOORS=['Unit-1','Unit-2','Unit-3'];
     const groups=FLOORS.filter(f=>fsUnit==='all'||fsUnit===f).map(f=>({floor:f, list:machines.filter(m=>(m.floor||'')===f)}));
     const noFloor=machines.filter(m=>!(m.floor||'') || !FLOORS.includes(m.floor));
     if(noFloor.length && fsUnit==='all') groups.push({floor:'No Floor', list:noFloor});
     const total=machines.length, run=machines.filter(x=>x.status==='running').length;
+    const asgForm=isSS()? `<div style="margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px">
+      <b>Operator Assignment</b> <span class="muted small">— 1 jon operator 1 ba 2 ta machine chalabe</span>
+      <div class="row" style="margin-top:10px;flex-wrap:wrap;align-items:flex-start">
+        <div style="position:relative;flex:1;min-width:200px">
+          <input id="asgOpInput" placeholder="Operator khujun — nam ba Card No." value="${esc(asgOpQuery)}" oninput="asgOpSearch(this.value)" onfocus="asgOpSearch(this.value)" onblur="setTimeout(()=>{const b=$('asgOpList'); if(b) b.style.display='none';},150)" autocomplete="off">
+          <div id="asgOpList" style="display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:8px;z-index:60;max-height:220px;overflow-y:auto;box-shadow:0 4px 16px rgba(0,0,0,.15)"></div>
+        </div>
+        <button class="btn" id="asgM1Box" onclick="openMachinePicker(1)" style="min-width:150px">${esc(asgMachineLabel(asgM1,1))}</button>
+        <button class="btn sm" onclick="openMachinePicker(asgM1?2:1)" title="Machine select korun" style="font-size:18px;line-height:1">+</button>
+        <button class="btn" id="asgM2Box" onclick="openMachinePicker(2)" style="min-width:150px">${esc(asgMachineLabel(asgM2,2))}</button>
+        <button class="btn sm" onclick="saveAssignment()">${asgEditId?'Update':'Save'}</button>
+        ${asgEditId?`<button class="btn sm ghost" onclick="clearAsgForm()">Cancel</button>`:''}
+      </div>
+      <div class="muted small" style="margin-top:6px">Operator select korun, tarpor machine box-e tip diye machine beche nin. 2nd machine na lagle khali rakhun.</div>
+    </div>`
+    : '<div class="note">Only Sample Supervisor can assign machines.</div>';
+    const asgRows=asgList.length? asgList.map(a=>{
+      const m1=a.machine1?`${esc(a.machine1.floor||'')} #${esc(a.machine1.machineNo)} · ${esc(a.machine1.dia||'—')}×${esc(a.machine1.gauge||'—')} <span class="badge ${a.machine1.status==='running'?'b-green':''}">${a.machine1.status==='running'?'Running':'Stopped'}</span>`:'—';
+      const m2=a.machine2?`${esc(a.machine2.floor||'')} #${esc(a.machine2.machineNo)} · ${esc(a.machine2.dia||'—')}×${esc(a.machine2.gauge||'—')} <span class="badge ${a.machine2.status==='running'?'b-green':''}">${a.machine2.status==='running'?'Running':'Stopped'}</span>`:'';
+      return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)">
+        <span><b>${esc(a.workerName)}</b> <span class="muted small">· Card No: ${esc(a.workerCardNo||'—')}</span><br><span class="small">${m1}${m2?` <b>+</b> ${m2}`:''}</span></span>
+        ${isSS()?`<span class="row"><button class="btn sm ghost" onclick="editAssignment('${a.id}')">Edit</button><button class="btn sm ghost" onclick="deleteAssignment('${a.id}')">Delete</button></span>`:''}
+      </div>`;
+    }).join('') : '<p class="muted">No operator assigned yet.</p>';
     c.innerHTML=`<div class="card"><h3>🏭 Floor Status</h3>
       <div class="row" style="margin-bottom:10px;flex-wrap:wrap">
         <select id="fsUnit" style="max-width:150px" onchange="fsUnit=this.value; renderFloorStatus()">
@@ -463,6 +570,9 @@ async function renderFloorStatus(){
         </select>
       </div>
       <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(total)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(total-run)}</b></div>
+      ${asgForm}
+      <h4 style="margin:12px 0 4px">Operator Assignments <span class="muted small">(${toBn(asgList.length)})</span></h4>
+      ${asgRows}
       ${machines.length? groups.filter(g=>g.list.length).map(g=>{
         const gr=g.list.filter(x=>x.status==='running').length;
         const pct=g.list.length? Math.round(gr/g.list.length*100):0;
