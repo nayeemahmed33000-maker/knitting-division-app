@@ -377,6 +377,7 @@ function machineRowHTML(mc){
   if(mc.gauge) bits.push('Gauge '+esc(mc.gauge));
   if(mc.brand) bits.push(esc(mc.brand));
   if(mc.floor) bits.push(esc(mc.floor));
+  if(mc.block) bits.push('Block '+esc(mc.block));
   return `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
     <span><b>${esc(mc.machineNo||mc.no||mc.name||'')}</b>${bits.length?' <span class="muted small">· '+bits.join(' · ')+'</span>':''} <span class="badge ${mc.status==='running'?'b-green':'b-red'}">${mc.status==='running'?'Running':'Stopped'}</span></span>
     <span class="row" style="gap:6px">
@@ -391,6 +392,7 @@ function machineAddFormHTML(){
     <input id="newMachineGauge" placeholder="Gauge (e.g. 24)" style="max-width:110px">
     <input id="newMachineBrand" placeholder="Brand (optional)" style="max-width:130px">
     <select id="newMachineFloor" style="max-width:110px"><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option></select>
+    <select id="newMachineBlock" style="max-width:110px"><option value="">Block —</option><option value="A">Block A</option><option value="B">Block B</option></select>
     <button class="btn sm" ${isGM()?'disabled':''} onclick="addMachine()">Add Machine</button></div>`;
 }
 async function addMachine(){
@@ -399,7 +401,8 @@ async function addMachine(){
   const gauge=$('newMachineGauge').value.trim(); if(!gauge) return toast('Enter the Gauge.');
   const brand=$('newMachineBrand').value.trim();
   const floor=$('newMachineFloor').value;
-  try{ await api('/api/machines/add',{machineNo:no,dia,gauge,brand,floor}); toast('Machine added.',1); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
+  const block=$('newMachineBlock').value;
+  try{ await api('/api/machines/add',{machineNo:no,dia,gauge,brand,floor,block}); toast('Machine added.',1); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
 }
 async function toggleMachine(id,status){
   try{ await api('/api/machines/set-status',{machineId:id,status}); state.page==='machine'? renderMachine() : renderDashboard(); }catch(e){ toast(e.message); }
@@ -432,17 +435,32 @@ async function renderMachine(){
 }
 
 /* ===== FLOOR STATUS ===== */
+let fsUnit='all', fsBlock='all';
 async function renderFloorStatus(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
   try{
     const r=await api('/api/machines/list');
-    const machines=r.machines||r.items||[];
+    const all=r.machines||r.items||[];
+    const machines=all.filter(m=>(fsUnit==='all'||(m.floor||'')===fsUnit)&&(fsBlock==='all'||(m.block||'')===fsBlock));
     const FLOORS=['Unit-1','Unit-2','Unit-3'];
-    const groups=FLOORS.map(f=>({floor:f, list:machines.filter(m=>(m.floor||'')===f)}));
+    const groups=FLOORS.filter(f=>fsUnit==='all'||fsUnit===f).map(f=>({floor:f, list:machines.filter(m=>(m.floor||'')===f)}));
     const noFloor=machines.filter(m=>!(m.floor||'') || !FLOORS.includes(m.floor));
-    if(noFloor.length) groups.push({floor:'No Floor', list:noFloor});
+    if(noFloor.length && fsUnit==='all') groups.push({floor:'No Floor', list:noFloor});
     const total=machines.length, run=machines.filter(x=>x.status==='running').length;
     c.innerHTML=`<div class="card"><h3>🏭 Floor Status</h3>
+      <div class="row" style="margin-bottom:10px;flex-wrap:wrap">
+        <select id="fsUnit" style="max-width:150px" onchange="fsUnit=this.value; renderFloorStatus()">
+          <option value="all"${fsUnit==='all'?' selected':''}>All Units</option>
+          <option value="Unit-1"${fsUnit==='Unit-1'?' selected':''}>Unit-1</option>
+          <option value="Unit-2"${fsUnit==='Unit-2'?' selected':''}>Unit-2</option>
+          <option value="Unit-3"${fsUnit==='Unit-3'?' selected':''}>Unit-3</option>
+        </select>
+        <select id="fsBlock" style="max-width:150px" onchange="fsBlock=this.value; renderFloorStatus()">
+          <option value="all"${fsBlock==='all'?' selected':''}>All Blocks</option>
+          <option value="A"${fsBlock==='A'?' selected':''}>Block A</option>
+          <option value="B"${fsBlock==='B'?' selected':''}>Block B</option>
+        </select>
+      </div>
       <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(total)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(total-run)}</b></div>
       ${machines.length? groups.filter(g=>g.list.length).map(g=>{
         const gr=g.list.filter(x=>x.status==='running').length;
@@ -455,7 +473,7 @@ async function renderFloorStatus(){
           <div class="muted small">Running ${toBn(pct)}%</div>
           <div class="small" style="margin-top:4px">${brandLine}</div>
         </div>`;
-      }).join('') : '<p class="muted">No machines added yet.</p>'}
+      }).join('') : '<p class="muted">No machines match this filter.</p>'}
     </div>`;
   }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
