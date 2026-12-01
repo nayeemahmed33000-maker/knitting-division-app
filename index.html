@@ -421,11 +421,11 @@ async function renderMachine(){
     if(noFloor.length) groups.push({floor:'No Floor', list:noFloor});
     c.innerHTML=`<div class="card"><h3>⚙️ Machines</h3>
       <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(state.machines.length)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(state.machines.length-run)}</b></div>
+      ${machineAddFormHTML()}
       ${state.machines.length? groups.filter(g=>g.list.length).map(g=>{
         const gr=g.list.filter(x=>x.status==='running').length;
         return `<h4 style="margin:12px 0 4px">${esc(g.floor)} <span class="muted small">(${toBn(g.list.length)} · Running ${toBn(gr)})</span></h4>`+g.list.map(machineRowHTML).join('');
       }).join('') : '<p class="muted">No machines added yet.</p>'}
-      ${machineAddFormHTML()}
     </div>`;
   }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
