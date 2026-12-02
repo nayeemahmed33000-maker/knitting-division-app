@@ -431,21 +431,23 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   const run=state.programmes.filter(x=>x.status==='running').length;
   const pb=$('progBadge'); pb.textContent=run? toBn(run):''; pb.classList.toggle('hidden', !run);
   const t=d.today||d; const prod=Number(t.productionKg||t.todayProductionKg||0);
-  const req=Number(t.requiredKg||0); const rate=req? Math.round(prod/req*100):0;
+  const req=Number(t.requiredKg||0); const rate=(t.productionRate!=null? Number(t.productionRate) : (req? Math.round(prod/req*100):0));
   const ops=(d.activeOperators!=null?d.activeOperators:(state.team.filter(x=>x.role==='operator'&&x.active!==false).length));
   const helps=(d.activeHelpers!=null?d.activeHelpers:(state.team.filter(x=>x.role==='helper'&&x.active!==false).length));
-  const feed=(d.feed||d.updates||[]).slice(0,12);
+  // The server sends the feed as recentUpdates [{kind, kg, date, by, at}] —
+  // map it to the title/detail/date shape the template below renders.
+  const feed=((d.recentUpdates||d.feed||d.updates||[]).slice(0,12)).map(f=> (f.title||f.text) ? f : {title: (f.kind==='programme'?'Programme':'Booking')+' production — '+fmtWeight(f.kg||0), detail: f.by?('by '+f.by):'', date: f.date||''});
   const c=$('content');
   const savedNote=cachedAt? `<p class="muted small">Showing saved data from ${new Date(cachedAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} — refreshing…</p>` : '';
   c.innerHTML = gmNote() + `
     <div class="stat-grid">
       <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">Today's Knitting Production</div><div class="muted small">Rate: ${toBn(rate)}%</div></div>
-      ${hasMenu('booking')?`<div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">Today's New Bookings</div></div>`:''}
-      ${hasMenu('yarn')?`<div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">Yarn Demand</div></div>`:''}
-      ${hasMenu('yarn')?`<div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">Yarn Issue</div></div>`:''}
-      ${(hasMenu('machine')||hasMenu('floorstatus'))?`<div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div></div>`:''}
-      ${hasMenu('workers')?`<div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>`:''}
-      ${hasMenu('workers')?`<div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>`:''}
+      <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">Today's New Bookings</div></div>
+      <div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">Yarn Demand</div></div>
+      <div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">Yarn Issue</div></div>
+      <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div></div>
+      <div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>
+      <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
     </div>
     <div class="card"><h3>🕒 Latest Work Updates</h3>
       ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">No updates yet.</p>'}
@@ -462,27 +464,21 @@ async function renderDashboard(){
     const raw=localStorage.getItem(dck);
     if(raw){
       const cd=JSON.parse(raw);
-      if(cd && cd.d){
-        // A permission change must never let a cached list from an
-        // old menu show up — drop the lists of menus not allowed now.
-        if(!hasMenu('machine')&&!hasMenu('floorstatus')) cd.m={machines:[]};
-        if(!hasMenu('booking')) cd.b={bookings:[]};
-        if(!hasMenu('yarn')) cd.y={demands:[]};
-        if(!hasMenu('programme')) cd.p={programmes:[]};
-        paintDashboard(cd.d, cd.m||{}, cd.b||{}, cd.y||{}, cd.p||{}, cd.at); painted=true; }
+      if(cd && cd.d){ paintDashboard(cd.d, cd.m||{}, cd.b||{}, cd.y||{}, cd.p||{}, cd.at); painted=true; }
     }
   }catch(e){}
   if(!painted) c.innerHTML='<p class="muted">Loading…</p>';
   try{
     // All five lists in ONE parallel round (was five sequential waits).
-    // Only the lists of the menus this member is allowed to use are
-    // fetched — a closed menu's data is never even asked for.
+    // Sir's order 2026-12-02: the dashboard shows ALL statuses to EVERY
+    // user — nothing is hidden by menu here (menus still govern the pages
+    // themselves and data entry).
     const [d, m, b, y, p] = await Promise.all([
       api('/api/dashboard'),
-      (hasMenu('machine')||hasMenu('floorstatus')) ? api('/api/machines/list').catch(()=>({machines:[]})) : Promise.resolve({machines:[]}),
-      hasMenu('booking') ? api('/api/bookings/list').catch(()=>({bookings:[]})) : Promise.resolve({bookings:[]}),
-      hasMenu('yarn') ? api('/api/yarn/list').catch(()=>({demands:[]})) : Promise.resolve({demands:[]}),
-      hasMenu('programme') ? api('/api/programmes/list').catch(()=>({programmes:[]})) : Promise.resolve({programmes:[]}),
+      api('/api/machines/list').catch(()=>({machines:[]})),
+      api('/api/bookings/list').catch(()=>({bookings:[]})),
+      api('/api/yarn/list').catch(()=>({demands:[]})),
+      api('/api/programmes/list').catch(()=>({programmes:[]})),
     ]);
     paintDashboard(d, m, b, y, p, 0);
     try{ localStorage.setItem(dck, JSON.stringify({at:Date.now(), d, m, b, y, p})); }catch(e){}
