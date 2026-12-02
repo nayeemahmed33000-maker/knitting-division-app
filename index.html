@@ -388,6 +388,13 @@ function enterApp(){
   go(TITLES[saved] ? saved : 'dashboard');
   // Meeting popup + ring watcher: checks on open, then every 30s.
   startMeetingWatcher();
+  // Web Push: if notifications are already allowed, (re)subscribe so the
+  // phone gets meeting notifications even with the app closed; otherwise
+  // ask once a day.
+  if('Notification' in window){
+    if(Notification.permission==='granted') ensurePushSubscription();
+    else askPushPermission();
+  }
 }
 async function logout(){
   try{ await api('/api/logout'); }catch{}
@@ -505,6 +512,57 @@ function startMeetingWatcher(){
   if(meetTimer) clearInterval(meetTimer);
   checkMeetingPopup();
   meetTimer=setInterval(checkMeetingPopup, 30000);
+}
+
+/* ===== WEB PUSH (meeting notification when the app is closed) ===== */
+// Each phone subscribes once (after the user Allows notifications); the
+// subscription is stored server-side and the Worker pushes to it when a
+// meeting is set, and again at meeting time (5-minute reminder job).
+function pushB64ToUint8(b64){
+  const pad='='.repeat((4-b64.length%4)%4); const bin=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/'));
+  const out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out;
+}
+function pushB64Encode(buf){
+  const b=new Uint8Array(buf); let s='';
+  for(let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function ensurePushSubscription(){
+  try{
+    if(!('serviceWorker' in navigator) || !('PushManager' in window) || !window.VAPID_PUBLIC_KEY) return;
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: pushB64ToUint8(window.VAPID_PUBLIC_KEY) });
+    await api('/api/meetings/subscribe',{ endpoint:sub.endpoint, p256dh: pushB64Encode(sub.getKey('p256dh')), auth: pushB64Encode(sub.getKey('auth')) });
+  }catch(e){ /* push unavailable — the in-app popup still works */ }
+}
+async function askPushPermission(){
+  if(!('Notification' in window) || !('PushManager' in window)) return;
+  if(Notification.permission!=='default') return;
+  if(!hasMenu('meeting')) return;
+  const key='knit_push_asked_'+(state.me&&state.me.id?state.me.id:'anon');
+  let last=''; try{ last=localStorage.getItem(key)||''; }catch(e){}
+  const todayDh=new Date(Date.now()+6*3600*1000).toISOString().slice(0,10);
+  if(last===todayDh) return;
+  try{ localStorage.setItem(key, todayDh); }catch(e){}
+  setTimeout(()=>{
+    if($('modal').classList.contains('open')) return;
+    if(Notification.permission!=='default') return;
+    openModal(`<div style="text-align:center;padding:6px 0">
+      <div style="font-size:44px">🔔</div>
+      <h3 style="margin:8px 0 4px">Meeting Notification On Korun</h3>
+      <div class="muted">Meeting set hole ba meeting-er shomoy hole app bondho thakleo apnar phone-e notification ashbe.</div>
+      <div style="margin-top:16px;display:flex;gap:8px;justify-content:center"><button class="btn" onclick="allowPush()">Allow</button><button class="btn ghost" onclick="closeModal()">Pore</button></div>
+    </div>`);
+  }, 1500);
+}
+async function allowPush(){
+  closeModal();
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm==='granted') await ensurePushSubscription();
+  }catch(e){}
 }
 
 /* ===== DASHBOARD ===== */
