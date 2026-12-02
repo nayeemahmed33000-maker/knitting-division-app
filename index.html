@@ -279,6 +279,9 @@ const myPerms=()=> (state.me&&state.me.permissions)||null;
 const allowedMenus=()=>{ const p=myPerms(); if(!p||!p.menus) return ALL_MENUS.slice(); return p.menus.filter(m=>ALL_MENUS.includes(m)); };
 const hasMenu=(k)=> isSS() || allowedMenus().includes(k);
 const canEnterData=()=> isSS() || !myPerms() || myPerms().canEnterData!==false;
+/* May this member add/edit on this menu? (GM is view-only; view-only
+   members and members without the menu may not.) */
+const canEdit=(menu)=> !isGM() && canEnterData() && hasMenu(menu);
 let state = { me:null, token:localStorage.getItem('knit_token')||'', page:'dashboard', dash:null, bookings:[], programmes:[], yarn:[], team:[], machines:[], pinReg:[], feed:[], knitCards:[], fabricParams:[], batches:[] };
 const $ = id => document.getElementById(id);
 const showErr = (el,msg)=>{ const e=$(el); e.textContent=msg; e.style.display='block'; setTimeout(()=>e.style.display='none',6000); };
@@ -648,7 +651,7 @@ async function renderFloorStatus(){
     const noFloor=machines.filter(m=>!(m.floor||'') || !FLOORS.includes(m.floor));
     if(noFloor.length && fsUnit==='all') groups.push({floor:'No Floor', list:noFloor});
     const total=machines.length, run=machines.filter(x=>x.status==='running').length;
-    const asgForm=isSS()? `<div style="margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px">
+    const asgForm=canEdit('floorstatus')? `<div style="margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px">
       <b>Operator Assignment</b> <span class="muted small">— 1 jon operator 1 ba 2 ta machine chalabe</span>
       <div class="row" style="margin-top:10px;flex-wrap:wrap;align-items:flex-start">
         <div style="position:relative;flex:1;min-width:200px">
@@ -663,13 +666,13 @@ async function renderFloorStatus(){
       </div>
       <div class="muted small" style="margin-top:6px">Operator select korun, tarpor machine box-e tip diye machine beche nin. 2nd machine na lagle khali rakhun.</div>
     </div>`
-    : '<div class="note">Only Sample Supervisor can assign machines.</div>';
+    : '<div class="note">Assignment entry is not available for your account.</div>';
     const asgRows=asgList.length? asgList.map(a=>{
       const m1=a.machine1?`${esc(a.machine1.floor||'')} #${esc(a.machine1.machineNo)} · ${esc(a.machine1.dia||'—')}×${esc(a.machine1.gauge||'—')} <span class="badge ${a.machine1.status==='running'?'b-green':''}">${a.machine1.status==='running'?'Running':'Stopped'}</span>`:'—';
       const m2=a.machine2?`${esc(a.machine2.floor||'')} #${esc(a.machine2.machineNo)} · ${esc(a.machine2.dia||'—')}×${esc(a.machine2.gauge||'—')} <span class="badge ${a.machine2.status==='running'?'b-green':''}">${a.machine2.status==='running'?'Running':'Stopped'}</span>`:'';
       return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)">
         <span><b>${esc(a.workerName)}</b> <span class="badge b-green">Present</span> <span class="muted small">· Card No: ${esc(a.workerCardNo||'—')}</span><br><span class="small">${m1}${m2?` <b>+</b> ${m2}`:''}</span></span>
-        ${isSS()?`<span class="row"><button class="btn sm ghost" onclick="editAssignment('${a.id}')">Edit</button><button class="btn sm ghost" onclick="deleteAssignment('${a.id}')">Delete</button></span>`:''}
+        ${canEdit('floorstatus')?`<span class="row"><button class="btn sm ghost" onclick="editAssignment('${a.id}')">Edit</button><button class="btn sm ghost" onclick="deleteAssignment('${a.id}')">Delete</button></span>`:''}
       </div>`;
     }).join('') : '<p class="muted">No operator assigned yet.</p>';
     c.innerHTML=`<div class="card"><h3>🏭 Floor Status</h3>
@@ -745,18 +748,20 @@ async function renderWorkers(){
   try{
     const r=await api('/api/workers/list');
     const workers=r.workers||[];
+    // Floor-scoped member: their unit is forced on the add/edit forms.
+    const myFloor=(state.me&&state.me.floorUnit)?state.me.floorUnit:'';
     const ops=workers.filter(w=>w.role==='operator'), helps=workers.filter(w=>w.role==='helper');
     const occ=workers.filter(w=>w.occupied).length;
     const row=w=>{
       const noteTxt=(w.occupied&&w.occupiedNote)?` <span class="muted small">· ${esc(w.occupiedNote)}</span>`:'';
-      const occBtn = isSS()
+      const occBtn = canEdit('workers')
         ? (w.occupied
           ? `<span class="badge b-amber">Occupied</span>${noteTxt} <button class="btn sm ghost" onclick="toggleOccupied('${w.id}', 1)">Free</button>`
           : `<button class="btn sm ghost" onclick="occupyWorker('${w.id}')">Occupy</button>`)
         : `<span class="badge ${w.occupied?'b-amber':'b-green'}">${w.occupied?'Occupied':'Free'}</span>${noteTxt}`;
       if(editingWorkerId===w.id) return `<div style="padding:7px 0;border-bottom:1px solid var(--line)">
         <div class="wform">
-          <div class="wf"><label>Floor</label><select id="editFloor-${w.id}"><option value="">Floor —</option><option value="Unit-1"${w.floor==='Unit-1'?' selected':''}>Unit-1</option><option value="Unit-2"${w.floor==='Unit-2'?' selected':''}>Unit-2</option><option value="Unit-3"${w.floor==='Unit-3'?' selected':''}>Unit-3</option></select></div>
+          <div class="wf"><label>Floor</label>${myFloor?`<select id="editFloor-${w.id}" disabled><option value="${w.floor}" selected>${esc(w.floor)}</option></select>`:`<select id="editFloor-${w.id}"><option value="">Floor —</option><option value="Unit-1"${w.floor==='Unit-1'?' selected':''}>Unit-1</option><option value="Unit-2"${w.floor==='Unit-2'?' selected':''}>Unit-2</option><option value="Unit-3"${w.floor==='Unit-3'?' selected':''}>Unit-3</option></select>`}</div>
           <div class="wf"><label>Name</label><input id="editName-${w.id}" value="${esc(w.name)}"></div>
           <div class="wf"><label>Role</label><select id="editRole-${w.id}"><option value="operator"${w.role==='operator'?' selected':''}>Operator</option><option value="helper"${w.role==='helper'?' selected':''}>Helper</option></select></div>
           <div class="wf"><label>Card Number</label><input id="editCard-${w.id}" value="${esc(w.cardNo||'')}" placeholder="Card Number"></div>
@@ -764,12 +769,12 @@ async function renderWorkers(){
           <div class="wf"><label>Occupied</label><input id="editNote-${w.id}" value="${esc(w.occupiedNote||'')}" placeholder="Occupied"></div>
         </div>
         <div class="wform-btns"><button class="btn sm" onclick="saveWorker('${w.id}')">Save</button><button class="btn sm ghost" onclick="cancelEditWorker()">Cancel</button></div></div>`;
-      return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${w.floor?`<b>${esc(w.floor)}</b> <span class="muted small">·</span> `:''}<b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span>${w.offday?` <span class="muted small">· Offday: ${esc(w.offday)}</span>`:''}${w.role==='operator'?` <span class="badge ${w.present?'b-green':'b-grey'}">${w.present?'Present':'Absent'}</span>`:''}</span><span class="row">${occBtn}${isSS()?`<button class="btn sm ghost" onclick="editWorker('${w.id}')">Edit</button><button class="btn sm ghost" onclick="deleteWorker('${w.id}')">Delete</button>`:''}</span></div>`;
+      return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${w.floor?`<b>${esc(w.floor)}</b> <span class="muted small">·</span> `:''}<b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span>${w.offday?` <span class="muted small">· Offday: ${esc(w.offday)}</span>`:''}${w.role==='operator'?` <span class="badge ${w.present?'b-green':'b-grey'}">${w.present?'Present':'Absent'}</span>`:''}</span><span class="row">${occBtn}${canEdit('workers')?`<button class="btn sm ghost" onclick="editWorker('${w.id}')">Edit</button>`:''}${isSS()?`<button class="btn sm ghost" onclick="deleteWorker('${w.id}')">Delete</button>`:''}</span></div>`;
     };
     c.innerHTML=`<div class="card"><h3>👷 Workers</h3>
       <div class="muted" style="margin-bottom:10px">Operators: <b>${toBn(ops.length)}</b> · Helpers: <b>${toBn(helps.length)}</b> · Occupied: <b>${toBn(occ)}</b></div>
-      ${isSS()? `<div class="wform">
-        <div class="wf"><label>Floor</label><select id="newWorkerFloor"><option value="">Floor —</option><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option></select></div>
+      ${canEdit('workers')? `<div class="wform">
+        <div class="wf"><label>Floor</label><select id="newWorkerFloor" ${myFloor?'disabled':''}>${myFloor?`<option value="${myFloor}" selected>${myFloor}</option>`:`<option value="">Floor —</option><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option>`}</select></div>
         <div class="wf"><label>Name</label><input id="newWorkerName" placeholder="Name"></div>
         <div class="wf"><label>Role</label><select id="newWorkerRole"><option value="operator">Operator</option><option value="helper">Helper</option></select></div>
         <div class="wf"><label>Card Number</label><input id="newWorkerCard" placeholder="Card Number"></div>
@@ -777,7 +782,7 @@ async function renderWorkers(){
         <div class="wf"><label>Occupied</label><input id="newWorkerNote" placeholder="Occupied"></div>
       </div>
       <div class="wform-btns"><button class="btn" onclick="addWorker()">Add Worker</button></div>`
-      : '<div class="note">Only Sample Supervisor can add workers.</div>'}
+      : '<div class="note">Worker entry is not available for your account.</div>'}
       <h4 style="margin:12px 0 4px">Operators <span class="muted small">(${toBn(ops.length)})</span></h4>
       ${ops.length? ops.map(row).join('') : '<p class="muted">No operators added yet.</p>'}
       <h4 style="margin:12px 0 4px">Helpers <span class="muted small">(${toBn(helps.length)})</span></h4>
