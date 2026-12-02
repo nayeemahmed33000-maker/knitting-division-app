@@ -434,6 +434,8 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   const req=Number(t.requiredKg||0); const rate=(t.productionRate!=null? Number(t.productionRate) : (req? Math.round(prod/req*100):0));
   const ops=(d.activeOperators!=null?d.activeOperators:(state.team.filter(x=>x.role==='operator'&&x.active!==false).length));
   const helps=(d.activeHelpers!=null?d.activeHelpers:(state.team.filter(x=>x.role==='helper'&&x.active!==false).length));
+  const offNames=(t.todayOffdayList||[]).map(w=> esc(w.name||'') + (w.floor ? ' ('+esc(w.floor)+')' : ''));
+  const offSmall=offNames.length ? (offNames.slice(0,3).join(', ') + (offNames.length>3 ? ' +'+(offNames.length-3)+' more' : '')) : 'None today';
   // The server sends the feed as recentUpdates [{kind, kg, date, by, at}] —
   // map it to the title/detail/date shape the template below renders.
   const feed=((d.recentUpdates||d.feed||d.updates||[]).slice(0,12)).map(f=> (f.title||f.text) ? f : {title: (f.kind==='programme'?'Programme':'Booking')+' production — '+fmtWeight(f.kg||0), detail: f.by?('by '+f.by):'', date: f.date||''});
@@ -448,6 +450,7 @@ function paintDashboard(d, m, b, y, p, cachedAt){
       <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div></div>
       <div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>
       <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
+      <div class="stat"><div class="n">${toBn(t.todayOffday||0)}</div><div class="l">Today's Offday</div><div class="muted small">${offSmall}</div></div>
     </div>
     <div class="card"><h3>🕒 Latest Work Updates</h3>
       ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">No updates yet.</p>'}
