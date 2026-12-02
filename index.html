@@ -451,12 +451,24 @@ function ensureAudio(){
   return audioCtx;
 }
 document.addEventListener('pointerdown', ()=>{ try{ ensureAudio(); }catch(e){} });
+function vibrateMeeting(){ try{ if(navigator.vibrate) navigator.vibrate([400,200,400,200,400,200,400]); }catch(e){} }
+// Loud ringtone file (Sir order 2026-12-02): a 5-second square-wave alarm
+// at full volume — far louder than the synthesized chime. Falls back to
+// the Web Audio bell if the file cannot play (e.g. no tap yet).
+function playMeetingRingtone(){
+  vibrateMeeting();
+  try{
+    const a=new Audio('meeting-alarm.mp3');
+    a.volume=1.0;
+    const p=a.play();
+    if(p && p.catch) p.catch(()=>{ bell(5); });
+  }catch(e){ bell(5); }
+}
 function bell(times){
   // Loud + vibration (Sir order 2026-12-02): strong buzz pattern + a
   // two-tone chime (880 + 1318 Hz) at high gain, 5 times. Note the honest
   // limit: this can only be as loud as the phone's own media volume —
   // if the phone volume is low, no web page can make it louder.
-  try{ if(navigator.vibrate) navigator.vibrate([400,200,400,200,400,200,400]); }catch(e){}
   const ctx=ensureAudio(); if(!ctx) return;
   try{
     let t=ctx.currentTime;
@@ -483,7 +495,7 @@ function meetSetSeen(v){ try{ localStorage.setItem(meetSeenKey(), v); }catch(e){
 function meetGetRung(){ try{ return JSON.parse(localStorage.getItem(meetRungKey())||'[]'); }catch(e){ return []; } }
 function meetSetRung(a){ try{ localStorage.setItem(meetRungKey(), JSON.stringify(a)); }catch(e){} }
 function showMeetingPopup(m, kind){
-  bell(5);
+  playMeetingRingtone();
   openModal(`<div style="text-align:center;padding:6px 0">
     <div style="font-size:44px">${kind==='time'?'⏰':'📅'}</div>
     <h3 style="margin:8px 0 4px">${kind==='time'?'Meeting Time!':'New Meeting'}</h3>
