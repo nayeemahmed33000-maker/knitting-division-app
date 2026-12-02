@@ -137,21 +137,17 @@ th{background:#f4f6ea;font-weight:700}
   .modal .box{box-shadow:none!important;max-width:none!important;padding:0!important;margin:0!important}
   .no-print{display:none!important}
 }
-/* Splash — prottek bar app khulle: age logo, tarpor knitting animation (Sir order 2026-12-02). App-er data pichon theke load hote thake; animation shudhu dekhay, tap korle sathe sathe chole jabe. */
+/* Splash — prottek bar app khulle shundor knitting animation (Sir order 2026-12-02). App-er data pichon theke load hote thake; animation shudhu dekhay, tap korle sathe sathe chole jabe. */
 #splash{position:fixed;inset:0;z-index:9999;background:linear-gradient(180deg,#f4f6ea,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:opacity .45s}
 #splash.hide{opacity:0;pointer-events:none}
-#splash .s-logo{position:absolute;left:50%;top:36%;width:130px;height:130px;margin:-65px 0 0 -65px;object-fit:contain;background:#fff;border-radius:20px;box-shadow:0 4px 18px rgba(70,90,20,.18);opacity:0;animation:logoSeq 1s ease forwards}
-#splash .s-anim{display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0;animation:animWrap .45s ease .9s forwards}
-#splash .s-title{font-size:28px;font-weight:800;color:#465a14;letter-spacing:.5px;opacity:0;animation:fadeUp .5s ease 1.45s forwards}
-#splash .s-sub{font-size:14px;color:#64748b;font-weight:600;opacity:0;animation:fadeUp .5s ease 1.65s forwards}
-#splash .s-skip{font-size:12px;color:#94a3b8;margin-top:10px;opacity:0;animation:fadeUp .5s ease 1.9s forwards}
+#splash .s-title{font-size:28px;font-weight:800;color:#465a14;letter-spacing:.5px;opacity:0;animation:fadeUp .5s ease .55s forwards}
+#splash .s-sub{font-size:14px;color:#64748b;font-weight:600;opacity:0;animation:fadeUp .5s ease .75s forwards}
+#splash .s-skip{font-size:12px;color:#94a3b8;margin-top:10px;opacity:0;animation:fadeUp .5s ease 1s forwards}
 #splash .ball{transform-box:fill-box;transform-origin:center;animation:ballBob 1.7s ease-in-out}
-#splash .thread{stroke-dasharray:120;stroke-dashoffset:120;animation:drawThread 1s ease 1.05s forwards}
+#splash .thread{stroke-dasharray:120;stroke-dashoffset:120;animation:drawThread 1.1s ease .15s forwards}
 #splash .needle-a{animation:knitBob .55s ease-in-out .2s infinite alternate}
 #splash .needle-b{animation:knitBob .55s ease-in-out .45s infinite alternate}
 #splash .stitch{opacity:0;animation:stitchIn .35s ease forwards}
-@keyframes logoSeq{0%{opacity:0;transform:scale(.8)}20%{opacity:1;transform:scale(1)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.94);visibility:hidden}}
-@keyframes animWrap{to{opacity:1}}
 @keyframes ballBob{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(-4deg)}100%{transform:translateY(0) rotate(0)}}
 @keyframes drawThread{to{stroke-dashoffset:0}}
 @keyframes knitBob{from{transform:translateY(0)}to{transform:translateY(-7px)}}
@@ -162,8 +158,6 @@ th{background:#f4f6ea;font-weight:700}
 <body>
 <!-- Splash: prottek bar app khulle knitting animation -->
 <div id="splash" aria-hidden="true">
-  <img class="s-logo" src="logo.jpg" alt="">
-  <div class="s-anim">
   <svg width="300" height="200" viewBox="0 0 320 210" fill="none" aria-hidden="true">
     <path class="thread" d="M 198 74 C 232 86, 252 108, 258 132" stroke="#58701a" stroke-width="3.5" stroke-linecap="round"/>
     <g class="ball">
@@ -178,20 +172,19 @@ th{background:#f4f6ea;font-weight:700}
     <g class="needle-b" stroke="#7c8aa0" stroke-width="6" stroke-linecap="round"><line x1="220" y1="158" x2="134" y2="98"/></g>
     <circle class="needle-b" cx="134" cy="98" r="6" fill="#7c8aa0"/>
     <g stroke="#58701a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-      <path class="stitch" style="animation-delay:1.25s" d="M 96 168 L 105 182 L 114 168"/>
-      <path class="stitch" style="animation-delay:1.4s" d="M 126 168 L 135 182 L 144 168"/>
-      <path class="stitch" style="animation-delay:1.55s" d="M 156 168 L 165 182 L 174 168"/>
-      <path class="stitch" style="animation-delay:1.7s" d="M 186 168 L 195 182 L 204 168"/>
-      <path class="stitch" style="animation-delay:1.85s" d="M 216 168 L 225 182 L 234 168"/>
+      <path class="stitch" style="animation-delay:.35s" d="M 96 168 L 105 182 L 114 168"/>
+      <path class="stitch" style="animation-delay:.5s" d="M 126 168 L 135 182 L 144 168"/>
+      <path class="stitch" style="animation-delay:.65s" d="M 156 168 L 165 182 L 174 168"/>
+      <path class="stitch" style="animation-delay:.8s" d="M 186 168 L 195 182 L 204 168"/>
+      <path class="stitch" style="animation-delay:.95s" d="M 216 168 L 225 182 L 234 168"/>
     </g>
   </svg>
   <div class="s-title">Knitting Division</div>
   <div class="s-sub">Chaity Composite Ltd</div>
   <div class="s-skip">Tap to skip</div>
-  </div>
 </div>
 <script>
-(function(){var s=document.getElementById('splash');if(!s)return;var done=false;function hide(){if(done)return;done=true;s.classList.add('hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s);},480);}s.addEventListener('click',hide);setTimeout(hide,2400);})();
+(function(){var s=document.getElementById('splash');if(!s)return;var done=false;function hide(){if(done)return;done=true;s.classList.add('hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s);},480);}s.addEventListener('click',hide);setTimeout(hide,1700);})();
 </script>
 
 <!-- ============ LOGIN / FIRST SETUP ============ -->
