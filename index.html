@@ -234,6 +234,7 @@ th{background:#f4f6ea;font-weight:700}
     <button class="nav-item" data-page="batch" onclick="go('batch')">🎨 Batch</button>
     <button class="nav-item" data-page="yarn" onclick="go('yarn')">🧵 Yarn Demand <span class="cnt hidden" id="yarnBadge"></span></button>
     <button class="nav-item" data-page="knitcard" onclick="go('knitcard')">🗂️ Knit Card</button>
+    <button class="nav-item" data-page="meeting" onclick="go('meeting')">📅 Meeting <span class="cnt hidden" id="meetBadge"></span></button>
     <button class="nav-item hidden" data-page="team" id="teamNav" onclick="go('team')">👥 Team</button>
     <button class="nav-item" data-page="workers" onclick="go('workers')">👷 Workers</button>
     <div class="side-user">
@@ -273,8 +274,8 @@ const isGM = () => state.me && state.me.role === 'gm';
 const isSS = () => state.me && state.me.role === 'sample_supervisor';
 /* Menu + data-entry permissions (set by the Supervisor from the Team page).
    members with no permissions saved keep today's full access. */
-const ALL_MENUS=['dashboard','machine','floorstatus','booking','programme','batch','yarn','knitcard','team','workers'];
-const MENU_LABELS={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',knitcard:'Knit Card',team:'Team',workers:'Workers'};
+const ALL_MENUS=['dashboard','machine','floorstatus','booking','programme','batch','yarn','knitcard','meeting','team','workers'];
+const MENU_LABELS={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',knitcard:'Knit Card',meeting:'Meeting',team:'Team',workers:'Workers'};
 const myPerms=()=> (state.me&&state.me.permissions)||null;
 const allowedMenus=()=>{ const p=myPerms(); if(!p||!p.menus) return ALL_MENUS.slice(); return p.menus.filter(m=>ALL_MENUS.includes(m)); };
 const hasMenu=(k)=> isSS() || allowedMenus().includes(k);
@@ -393,7 +394,7 @@ async function logout(){
 }
 
 /* ===== ROUTER / SHELL ===== */
-const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',team:'Team',workers:'Workers',knitcard:'Knit Card'};
+const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',team:'Team',workers:'Workers',knitcard:'Knit Card',meeting:'Meeting'};
 function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
@@ -403,11 +404,13 @@ function go(page){
   closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
   $('pageTitle').textContent=TITLES[page]||'';
-  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, workers:renderWorkers, knitcard:renderKnitCard}[page]||renderDashboard)();
+  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, workers:renderWorkers, knitcard:renderKnitCard, meeting:renderMeetings}[page]||renderDashboard)();
 }
 async function refreshBadges(){
-  // Both badge counts in ONE parallel round (was two sequential calls).
-  const [y,p]=await Promise.all([api('/api/yarn/list').catch(()=>null), api('/api/programmes/list').catch(()=>null)]);
+  // Badge counts in ONE parallel round: open yarn demands, running
+  // programmes, and upcoming meetings.
+  const todayDh = new Date(Date.now()+6*3600*1000).toISOString().slice(0,10);
+  const [y,p,mt]=await Promise.all([api('/api/yarn/list').catch(()=>null), api('/api/programmes/list').catch(()=>null), api('/api/meetings/list').catch(()=>null)]);
   if(y){ state.yarn=y.demands||y.items||y||[];
     const open=state.yarn.filter(d=>['waiting','partial'].includes(d.status)).length;
     const b=$('yarnBadge'); b.textContent=open? toBn(open):''; b.classList.toggle('hidden', !open);
@@ -415,6 +418,9 @@ async function refreshBadges(){
   if(p){ state.programmes=p.programmes||p.items||p||[];
     const run=state.programmes.filter(x=>x.status==='running').length;
     const b=$('progBadge'); b.textContent=run? toBn(run):''; b.classList.toggle('hidden', !run);
+  }
+  if(mt){ const up=(mt.meetings||[]).filter(m=> (m.date||'')>=todayDh).length;
+    const b=$('meetBadge'); if(b){ b.textContent=up? toBn(up):''; b.classList.toggle('hidden', !up); }
   }
 }
 
@@ -1147,6 +1153,65 @@ async function loadBatches(reset){
   renderBatchList();
 }
 function batchSearchChanged(v){ batchSearch=v; clearTimeout(batchSearchTimer); batchSearchTimer=setTimeout(()=>loadBatches(true), 400); }
+
+/* ===== MEETING ===== */
+let editingMeetingId=null;
+async function renderMeetings(){
+  const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
+  try{
+    const r=await api('/api/meetings/list');
+    const ms=r.meetings||[];
+    const todayDh=new Date(Date.now()+6*3600*1000).toISOString().slice(0,10);
+    const up=ms.filter(m=> (m.date||'')>=todayDh), past=ms.filter(m=> (m.date||'')<todayDh).reverse();
+    const row=m=>{
+      if(editingMeetingId===m.id) return `<div style="padding:7px 0;border-bottom:1px solid var(--line)">
+        <div class="wform">
+          <div class="wf"><label>Topic</label><input id="editMeetTopic-${m.id}" value="${esc(m.topic)}"></div>
+          <div class="wf"><label>Date</label><input type="date" id="editMeetDate-${m.id}" value="${esc(m.date)}"></div>
+          <div class="wf"><label>Time</label><input type="time" id="editMeetTime-${m.id}" value="${esc(m.time||'')}"></div>
+          <div class="wf"><label>Venue</label><input id="editMeetVenue-${m.id}" value="${esc(m.venue||'')}"></div>
+          <div class="wf"><label>Agenda</label><input id="editMeetAgenda-${m.id}" value="${esc(m.agenda||'')}"></div>
+          <div class="wf"><label>Attendees</label><input id="editMeetAttendees-${m.id}" value="${esc(m.attendees||'')}"></div>
+        </div>
+        <div class="wform-btns"><button class="btn sm" onclick="saveMeeting('${m.id}')">Save</button><button class="btn sm ghost" onclick="cancelEditMeeting()">Cancel</button></div></div>`;
+      return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(m.date)}</b>${m.time?` <span class="muted small">· ${esc(m.time)}</span>`:''} <b>${esc(m.topic)}</b>${m.venue?` <span class="muted small">· ${esc(m.venue)}</span>`:''}${m.agenda?`<br><span class="muted small">${esc(m.agenda)}</span>`:''}${m.attendees?`<br><span class="muted small">Attendees: ${esc(m.attendees)}</span>`:''}${m.createdBy?` <span class="muted small">· by ${esc(m.createdBy)}</span>`:''}</span><span class="row">${canEdit('meeting')?`<button class="btn sm ghost" onclick="editMeeting('${m.id}')">Edit</button>`:''}${canEdit('meeting')?`<button class="btn sm ghost" onclick="deleteMeeting('${m.id}')">Delete</button>`:''}</span></div>`;
+    };
+    c.innerHTML=`<div class="card"><h3>📅 Meeting</h3>
+      <div class="muted" style="margin-bottom:10px">Upcoming: <b>${toBn(up.length)}</b> · Past: <b>${toBn(past.length)}</b></div>
+      ${canEdit('meeting')? `<div class="wform">
+        <div class="wf"><label>Topic</label><input id="newMeetTopic" placeholder="Meeting topic"></div>
+        <div class="wf"><label>Date</label><input type="date" id="newMeetDate" value="${todayDh}"></div>
+        <div class="wf"><label>Time</label><input type="time" id="newMeetTime"></div>
+        <div class="wf"><label>Venue</label><input id="newMeetVenue" placeholder="Venue"></div>
+        <div class="wf"><label>Agenda</label><input id="newMeetAgenda" placeholder="Agenda"></div>
+        <div class="wf"><label>Attendees</label><input id="newMeetAttendees" placeholder="Attendees — e.g. All officers"></div>
+      </div>
+      <div class="wform-btns"><button class="btn" onclick="addMeeting()">Set Meeting</button></div>`
+      : '<div class="note">Meeting entry is not available for your account.</div>'}
+      <h4 style="margin:12px 0 4px">Upcoming <span class="muted small">(${toBn(up.length)})</span></h4>
+      ${up.length? up.map(row).join('') : '<p class="muted">No upcoming meeting.</p>'}
+      <h4 style="margin:12px 0 4px">Past <span class="muted small">(${toBn(past.length)})</span></h4>
+      ${past.length? past.map(row).join('') : '<p class="muted">No past meeting.</p>'}
+    </div>`;
+  }catch(e){ c.innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
+}
+async function addMeeting(){
+  const topic=$('newMeetTopic').value.trim(), date=$('newMeetDate').value, time=$('newMeetTime').value;
+  const venue=$('newMeetVenue').value.trim(), agenda=$('newMeetAgenda').value.trim(), attendees=$('newMeetAttendees').value.trim();
+  try{ await api('/api/meetings/add',{topic,date,time,venue,agenda,attendees}); toast('Meeting set.',1); renderMeetings(); refreshBadges(); }catch(e){ toast(e.message); }
+}
+function editMeeting(id){ editingMeetingId=id; renderMeetings(); }
+function cancelEditMeeting(){ editingMeetingId=null; renderMeetings(); }
+async function saveMeeting(id){
+  const topic=$('editMeetTopic-'+id).value.trim(), date=$('editMeetDate-'+id).value, time=$('editMeetTime-'+id).value;
+  const venue=$('editMeetVenue-'+id).value.trim(), agenda=$('editMeetAgenda-'+id).value.trim(), attendees=$('editMeetAttendees-'+id).value.trim();
+  try{ await api('/api/meetings/update',{meetingId:id,topic,date,time,venue,agenda,attendees}); editingMeetingId=null; toast('Meeting updated.',1); renderMeetings(); refreshBadges(); }catch(e){ toast(e.message); }
+}
+async function deleteMeeting(id){
+  if(!confirm('Delete this meeting?')) return;
+  try{ await api('/api/meetings/delete',{meetingId:id}); toast('Meeting deleted.',1); renderMeetings(); refreshBadges(); }catch(e){ toast(e.message); }
+}
+
 async function renderBatch(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
   await loadBatches(true);
