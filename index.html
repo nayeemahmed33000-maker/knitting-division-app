@@ -14,8 +14,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Knitting">
 <script src="config.js"></script>
-<!-- PDF.js: only used to render scanned (no-text) PDF pages as images for AI reading -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<!-- Speed: API-te age theke connection khule rakha (DNS+TLS age thekei ready thakbe) -->
+<link rel="preconnect" href="https://knitting-division-api.nayeemahmed33000.workers.dev">
+<link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+<!-- PDF.js: vari (~350KB) — app kholar somoy load hobe NA; shudhu scanned PDF porar dorkar hole tokhon load hobe (loadPdfJs) -->
 <style>
 :root{--lime:#58701a;--lime-d:#58701a;--lime-dd:#465a14;--ink:#2b3510;--mut:#64748b;--line:#e2e8f0;--bg:#f4f6ea;--card:#fff;--amber:#d97706;--red:#d6272c;--blue:#2563eb}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -346,33 +348,25 @@ async function refreshBadges(){
 }
 
 /* ===== DASHBOARD ===== */
-async function renderDashboard(){
-  const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
-  try{
-    // All five lists in ONE parallel round (was five sequential waits).
-    const [d, m, b, y, p] = await Promise.all([
-      api('/api/dashboard'),
-      api('/api/machines/list').catch(()=>({machines:[]})),
-      api('/api/bookings/list').catch(()=>({bookings:[]})),
-      api('/api/yarn/list').catch(()=>({demands:[]})),
-      api('/api/programmes/list').catch(()=>({programmes:[]})),
-    ]);
-    state.dash=d;
-    state.machines=m.machines||m.items||[];
-    state.bookings=b.bookings||b.items||[];
-    state.yarn=y.demands||y.items||y||[];
-    state.programmes=p.programmes||p.items||p||[];
-    // Badges from the data already in hand — no extra calls.
-    const open=state.yarn.filter(dd=>['waiting','partial'].includes(dd.status)).length;
-    const yb=$('yarnBadge'); yb.textContent=open? toBn(open):''; yb.classList.toggle('hidden', !open);
-    const run=state.programmes.filter(x=>x.status==='running').length;
-    const pb=$('progBadge'); pb.textContent=run? toBn(run):''; pb.classList.toggle('hidden', !run);
-    const t=d.today||d; const prod=Number(t.productionKg||t.todayProductionKg||0);
-    const req=Number(t.requiredKg||0); const rate=req? Math.round(prod/req*100):0;
-    const ops=(d.activeOperators!=null?d.activeOperators:(state.team.filter(x=>x.role==='operator'&&x.active!==false).length));
-    const helps=(d.activeHelpers!=null?d.activeHelpers:(state.team.filter(x=>x.role==='helper'&&x.active!==false).length));
-    const feed=(d.feed||d.updates||[]).slice(0,12);
-    c.innerHTML = gmNote() + `
+function paintDashboard(d, m, b, y, p, cachedAt){
+  state.dash=d;
+  state.machines=m.machines||m.items||[];
+  state.bookings=b.bookings||b.items||[];
+  state.yarn=y.demands||y.items||y||[];
+  state.programmes=p.programmes||p.items||p||[];
+  // Badges from the data already in hand — no extra calls.
+  const open=state.yarn.filter(dd=>['waiting','partial'].includes(dd.status)).length;
+  const yb=$('yarnBadge'); yb.textContent=open? toBn(open):''; yb.classList.toggle('hidden', !open);
+  const run=state.programmes.filter(x=>x.status==='running').length;
+  const pb=$('progBadge'); pb.textContent=run? toBn(run):''; pb.classList.toggle('hidden', !run);
+  const t=d.today||d; const prod=Number(t.productionKg||t.todayProductionKg||0);
+  const req=Number(t.requiredKg||0); const rate=req? Math.round(prod/req*100):0;
+  const ops=(d.activeOperators!=null?d.activeOperators:(state.team.filter(x=>x.role==='operator'&&x.active!==false).length));
+  const helps=(d.activeHelpers!=null?d.activeHelpers:(state.team.filter(x=>x.role==='helper'&&x.active!==false).length));
+  const feed=(d.feed||d.updates||[]).slice(0,12);
+  const c=$('content');
+  const savedNote=cachedAt? `<p class="muted small">Showing saved data from ${new Date(cachedAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} — refreshing…</p>` : '';
+  c.innerHTML = gmNote() + `
     <div class="stat-grid">
       <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">Today's Knitting Production</div><div class="muted small">Rate: ${toBn(rate)}%</div></div>
       <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">Today's New Bookings</div></div>
@@ -384,8 +378,32 @@ async function renderDashboard(){
     </div>
     <div class="card"><h3>🕒 Latest Work Updates</h3>
       ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">No updates yet.</p>'}
-    </div>`;
-  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+    </div>${savedNote}`;
+}
+async function renderDashboard(){
+  // Speed: goto barer save kora data thakle sathe sathe dekhiye dao, tarpor notun data ene abar paint koro — khali "Loading…" dekhe boshe thakte hobe na.
+  const c=$('content');
+  let painted=false;
+  try{
+    const raw=localStorage.getItem('knit_dash_cache');
+    if(raw){
+      const cd=JSON.parse(raw);
+      if(cd && cd.d){ paintDashboard(cd.d, cd.m||{}, cd.b||{}, cd.y||{}, cd.p||{}, cd.at); painted=true; }
+    }
+  }catch(e){}
+  if(!painted) c.innerHTML='<p class="muted">Loading…</p>';
+  try{
+    // All five lists in ONE parallel round (was five sequential waits).
+    const [d, m, b, y, p] = await Promise.all([
+      api('/api/dashboard'),
+      api('/api/machines/list').catch(()=>({machines:[]})),
+      api('/api/bookings/list').catch(()=>({bookings:[]})),
+      api('/api/yarn/list').catch(()=>({demands:[]})),
+      api('/api/programmes/list').catch(()=>({programmes:[]})),
+    ]);
+    paintDashboard(d, m, b, y, p, 0);
+    try{ localStorage.setItem('knit_dash_cache', JSON.stringify({at:Date.now(), d, m, b, y, p})); }catch(e){}
+  }catch(err){ if(!painted) c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
 function machineRowHTML(mc){
   const bits=[];
@@ -1972,7 +1990,20 @@ function readAsBase64(file){
     r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(file); });
 }
 /* ===== AI reading for scanned PDFs (no text layer) ===== */
-if(window.pdfjsLib){ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }catch{} }
+// PDF.js vari (~350KB) — app kholar somoy load hoy na; shudhu scanned PDF porar dorkar hole tokhon ekbar load hobe.
+let pdfJsLoading=null;
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve();
+  if(pdfJsLoading) return pdfJsLoading;
+  pdfJsLoading=new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload=()=>{ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }catch{} res(); };
+    s.onerror=()=>{ pdfJsLoading=null; rej(new Error('PDF reading library did not load, check the internet and try again.')); };
+    document.head.appendChild(s);
+  });
+  return pdfJsLoading;
+}
 function b64ToBytes(b64){
   const bin=atob(b64); const bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
@@ -1994,7 +2025,7 @@ function mergeAiPages(pages){
   return {kind, header, rows, aiRead:true};
 }
 async function extractScannedPdf(pending, entity, st){
-  if(!window.pdfjsLib) throw new Error('PDF reading library did not load, check the internet and try again.');
+  await loadPdfJs();
   const pdf=await window.pdfjsLib.getDocument({data:b64ToBytes(pending.base64)}).promise;
   const n=Math.min(pdf.numPages, 6);
   const pages=[];
