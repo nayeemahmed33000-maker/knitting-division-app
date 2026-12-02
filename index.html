@@ -319,7 +319,7 @@ function toast(msg, ok){
 }
 function gmNote(){ return isGM()? '<div class="note">GM can only view — no new entries, edits or logs can be made.</div>':(!canEnterData()? '<div class="note">View only — data entry is off for your account.</div>':''); }
 function openModal(html){ $('modalBox').innerHTML=html; $('modal').classList.add('open'); }
-function closeModal(){ $('modal').classList.remove('open'); }
+function closeModal(){ stopMeetingSound(); $('modal').classList.remove('open'); }
 $('modal').addEventListener('click', e=>{ if(e.target===$('modal')) closeModal(); });
 $('pasteModal').addEventListener('click', e=>{ if(e.target===$('pasteModal')) $('pasteModal').classList.remove('open'); });
 
@@ -451,6 +451,15 @@ function ensureAudio(){
   return audioCtx;
 }
 document.addEventListener('pointerdown', ()=>{ try{ ensureAudio(); }catch(e){} });
+let meetingAudio = null; // the loud ringtone Audio element, if playing
+let bellMaster = null;   // per-bell master GainNode for the fallback chime
+// "Got it" tap (Sir order 2026-12-02): the popup goes away AND the sound
+// stops at once — ringtone, fallback bell and vibration, all silenced.
+function stopMeetingSound(){
+  try{ if(meetingAudio){ meetingAudio.pause(); meetingAudio.currentTime=0; meetingAudio=null; } }catch(e){}
+  try{ if(bellMaster){ bellMaster.gain.setTargetAtTime(0.0001, bellMaster.context.currentTime, 0.01); } }catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate(0); }catch(e){}
+}
 function vibrateMeeting(){ try{ if(navigator.vibrate) navigator.vibrate([400,200,400,200,400,200,400]); }catch(e){} }
 // Loud ringtone file (Sir order 2026-12-02): a 5-second square-wave alarm
 // at full volume — far louder than the synthesized chime. Falls back to
@@ -460,8 +469,10 @@ function playMeetingRingtone(){
   try{
     const a=new Audio('meeting-alarm.mp3');
     a.volume=1.0;
+    meetingAudio=a;
+    a.addEventListener('ended', ()=>{ if(meetingAudio===a) meetingAudio=null; });
     const p=a.play();
-    if(p && p.catch) p.catch(()=>{ bell(5); });
+    if(p && p.catch) p.catch(()=>{ meetingAudio=null; bell(5); });
   }catch(e){ bell(5); }
 }
 function bell(times){
@@ -471,6 +482,8 @@ function bell(times){
   // if the phone volume is low, no web page can make it louder.
   const ctx=ensureAudio(); if(!ctx) return;
   try{
+    // Fresh master gain per bell, so stopMeetingSound() can silence it.
+    bellMaster=ctx.createGain(); bellMaster.gain.value=1; bellMaster.connect(ctx.destination);
     let t=ctx.currentTime;
     const n=times||5;
     for(let i=0;i<n;i++){
@@ -480,7 +493,7 @@ function bell(times){
         g.gain.setValueAtTime(0.0001,t);
         g.gain.exponentialRampToValueAtTime(g0,t+0.02);
         g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
-        o.connect(g); g.connect(ctx.destination);
+        o.connect(g); g.connect(bellMaster);
         o.start(t); o.stop(t+0.75);
       });
       t+=0.85;
@@ -502,7 +515,7 @@ function showMeetingPopup(m, kind){
     <div style="font-size:18px;font-weight:700">${esc(m.topic)}</div>
     <div style="margin-top:10px;font-size:16px">📅 Meeting Date: <b>${esc(m.date)}</b><br>🕐 Meeting Time: <b>${esc(m.time||'—')}</b>${m.venue?`<br>📍 Venue: <b>${esc(m.venue)}</b>`:''}</div>
     ${m.agenda?`<div class="muted" style="margin-top:8px">${esc(m.agenda)}</div>`:''}
-    <div style="margin-top:16px"><button class="btn" onclick="closeModal()">Got it</button></div>
+    <div style="margin-top:16px"><button class="btn" onclick="stopMeetingSound();closeModal()">Got it</button></div>
   </div>`);
 }
 async function checkMeetingPopup(){
