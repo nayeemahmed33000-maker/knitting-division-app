@@ -509,6 +509,9 @@ async function checkMeetingPopup(){
   // Menu-independent (Sir order 2026-12-02): the popup + ring reach every
   // phone, whether or not the user has the Meeting menu. Only the list
   // read is needed, and the server allows it for everyone.
+  // Setter exclusion (Sir order 2026-12-02, standing rule): a meeting the
+  // logged-in member set themselves never pops up on their own phone —
+  // they already know. Everyone else still gets it.
   if(!state.me) return;
   // Never clobber a modal the user is already using (e.g. permissions) —
   // the next poll 30s later retries, because seen/rung are only advanced
@@ -516,14 +519,16 @@ async function checkMeetingPopup(){
   if($('modal').classList.contains('open')) return;
   let r; try{ r=await api('/api/meetings/list'); }catch(e){ return; }
   const ms=r.meetings||[];
+  const myName=state.me.name||'';
+  const others=ms.filter(m=> !myName || (m.createdBy||'')!==myName);
   const todayDh=new Date(Date.now()+6*3600*1000).toISOString().slice(0,10);
   // (1) Newly SET meeting — the newest upcoming one created since last seen.
-  const fresh=ms.filter(m=> (m.createdAt||'')>meetGetSeen() && (m.date||'')>=todayDh).sort((a,b)=> String(b.createdAt).localeCompare(String(a.createdAt)));
+  const fresh=others.filter(m=> (m.createdAt||'')>meetGetSeen() && (m.date||'')>=todayDh).sort((a,b)=> String(b.createdAt).localeCompare(String(a.createdAt)));
   if(fresh.length){ const m=fresh[0]; meetSetSeen(m.createdAt||''); showMeetingPopup(m,'new'); return; }
   // (2) Meeting TIME arrived — once per meeting, within 30 min of its start.
   const rung=meetGetRung();
   const now=Date.now();
-  const due=ms.find(m=>{
+  const due=others.find(m=>{
     if(!m.date || !m.time || rung.includes(m.id)) return false;
     const start=Date.parse(m.date+'T'+m.time+':00+06:00');
     return !isNaN(start) && now>=start && now-start<=30*60*1000;
