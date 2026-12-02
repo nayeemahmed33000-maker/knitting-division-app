@@ -386,6 +386,8 @@ function enterApp(){
   // A refresh must land back on the page he was on, not always Dashboard.
   let saved=''; try{ saved=localStorage.getItem('knit_page')||''; }catch(e){}
   go(TITLES[saved] ? saved : 'dashboard');
+  // Meeting popup + ring watcher: checks on open, then every 30s.
+  startMeetingWatcher();
 }
 async function logout(){
   try{ await api('/api/logout'); }catch{}
@@ -422,6 +424,87 @@ async function refreshBadges(){
   if(mt){ const up=(mt.meetings||[]).filter(m=> (m.date||'')>=todayDh).length;
     const b=$('meetBadge'); if(b){ b.textContent=up? toBn(up):''; b.classList.toggle('hidden', !up); }
   }
+}
+
+/* ===== MEETING POPUP + RING (Sir order 2026-12-02) ===== */
+// Two rings: (1) when a meeting is SET — popup + bell for every user
+// who has the Meeting menu; (2) when the meeting TIME arrives — popup +
+// bell again (once per meeting, within 30 min of its start). The popup
+// always shows the Meeting Date and Meeting Time.
+// Sound is a Web Audio bell (no file needed) + phone vibration. Browsers
+// only allow sound after the user has tapped the page once, so the first
+// tap unlocks audio; without that tap (or on silent mode) the popup still
+// shows, just without sound.
+let audioCtx=null;
+function ensureAudio(){
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+  }catch(e){}
+  return audioCtx;
+}
+document.addEventListener('pointerdown', ()=>{ try{ ensureAudio(); }catch(e){} });
+function bell(times){
+  try{ if(navigator.vibrate) navigator.vibrate([200,100,200,100,200]); }catch(e){}
+  const ctx=ensureAudio(); if(!ctx) return;
+  try{
+    let t=ctx.currentTime;
+    for(let i=0;i<(times||3);i++){
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type='sine'; o.frequency.value=880;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.25,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.6);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t+0.65);
+      t+=0.8;
+    }
+  }catch(e){}
+}
+let meetTimer=null;
+function meetSeenKey(){ return 'knit_meet_seen_'+(state.me&&state.me.id?state.me.id:'anon'); }
+function meetRungKey(){ return 'knit_meet_rung_'+(state.me&&state.me.id?state.me.id:'anon'); }
+function meetGetSeen(){ try{ return localStorage.getItem(meetSeenKey())||''; }catch(e){ return ''; } }
+function meetSetSeen(v){ try{ localStorage.setItem(meetSeenKey(), v); }catch(e){} }
+function meetGetRung(){ try{ return JSON.parse(localStorage.getItem(meetRungKey())||'[]'); }catch(e){ return []; } }
+function meetSetRung(a){ try{ localStorage.setItem(meetRungKey(), JSON.stringify(a)); }catch(e){} }
+function showMeetingPopup(m, kind){
+  bell(3);
+  openModal(`<div style="text-align:center;padding:6px 0">
+    <div style="font-size:44px">${kind==='time'?'⏰':'📅'}</div>
+    <h3 style="margin:8px 0 4px">${kind==='time'?'Meeting Time!':'New Meeting'}</h3>
+    <div style="font-size:18px;font-weight:700">${esc(m.topic)}</div>
+    <div style="margin-top:10px;font-size:16px">📅 Meeting Date: <b>${esc(m.date)}</b><br>🕐 Meeting Time: <b>${esc(m.time||'—')}</b>${m.venue?`<br>📍 Venue: <b>${esc(m.venue)}</b>`:''}</div>
+    ${m.agenda?`<div class="muted" style="margin-top:8px">${esc(m.agenda)}</div>`:''}
+    <div style="margin-top:16px"><button class="btn" onclick="closeModal()">Dekhechi</button></div>
+  </div>`);
+}
+async function checkMeetingPopup(){
+  if(!state.me || !hasMenu('meeting')) return;
+  // Never clobber a modal the user is already using (e.g. permissions) —
+  // the next poll 30s later retries, because seen/rung are only advanced
+  // after the popup actually shows.
+  if($('modal').classList.contains('open')) return;
+  let r; try{ r=await api('/api/meetings/list'); }catch(e){ return; }
+  const ms=r.meetings||[];
+  const todayDh=new Date(Date.now()+6*3600*1000).toISOString().slice(0,10);
+  // (1) Newly SET meeting — the newest upcoming one created since last seen.
+  const fresh=ms.filter(m=> (m.createdAt||'')>meetGetSeen() && (m.date||'')>=todayDh).sort((a,b)=> String(b.createdAt).localeCompare(String(a.createdAt)));
+  if(fresh.length){ const m=fresh[0]; meetSetSeen(m.createdAt||''); showMeetingPopup(m,'new'); return; }
+  // (2) Meeting TIME arrived — once per meeting, within 30 min of its start.
+  const rung=meetGetRung();
+  const now=Date.now();
+  const due=ms.find(m=>{
+    if(!m.date || !m.time || rung.includes(m.id)) return false;
+    const start=Date.parse(m.date+'T'+m.time+':00+06:00');
+    return !isNaN(start) && now>=start && now-start<=30*60*1000;
+  });
+  if(due){ rung.push(due.id); meetSetRung(rung); showMeetingPopup(due,'time'); }
+}
+function startMeetingWatcher(){
+  if(meetTimer) clearInterval(meetTimer);
+  checkMeetingPopup();
+  meetTimer=setInterval(checkMeetingPopup, 30000);
 }
 
 /* ===== DASHBOARD ===== */
@@ -1198,7 +1281,7 @@ async function renderMeetings(){
 async function addMeeting(){
   const topic=$('newMeetTopic').value.trim(), date=$('newMeetDate').value, time=$('newMeetTime').value;
   const venue=$('newMeetVenue').value.trim(), agenda=$('newMeetAgenda').value.trim(), attendees=$('newMeetAttendees').value.trim();
-  try{ await api('/api/meetings/add',{topic,date,time,venue,agenda,attendees}); toast('Meeting set.',1); renderMeetings(); refreshBadges(); }catch(e){ toast(e.message); }
+  try{ await api('/api/meetings/add',{topic,date,time,venue,agenda,attendees}); toast('Meeting set.',1); renderMeetings(); refreshBadges(); checkMeetingPopup(); }catch(e){ toast(e.message); }
 }
 function editMeeting(id){ editingMeetingId=id; renderMeetings(); }
 function cancelEditMeeting(){ editingMeetingId=null; renderMeetings(); }
