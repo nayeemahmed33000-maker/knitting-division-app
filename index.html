@@ -29,6 +29,13 @@ label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px;color:#3341
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(max-width:640px){.grid2{grid-template-columns:1fr}}
+/* Workers add/edit form: 6 fields in one row with labels, button centred below */
+.wform{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
+.wform .wf label{display:block;font-weight:600;font-size:12px;margin:0 0 4px;color:#334155}
+.wform .wf input,.wform .wf select{width:100%}
+.wform-btns{display:flex;justify-content:center;gap:10px;margin-bottom:12px}
+@media(max-width:900px){.wform{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){.wform{grid-template-columns:repeat(2,1fr)}}
 .muted{color:var(--mut);font-size:13px}
 .small{font-size:12px}
 h2{font-size:20px;margin-bottom:4px}
@@ -638,28 +645,28 @@ async function renderWorkers(){
           : `<button class="btn sm ghost" onclick="occupyWorker('${w.id}')">Occupy</button>`)
         : `<span class="badge ${w.occupied?'b-amber':'b-green'}">${w.occupied?'Occupied':'Free'}</span>${noteTxt}`;
       if(editingWorkerId===w.id) return `<div style="padding:7px 0;border-bottom:1px solid var(--line)">
-        <div class="row" style="flex-wrap:wrap">
-          <select id="editFloor-${w.id}" style="max-width:130px"><option value="">Floor —</option><option value="Unit-1"${w.floor==='Unit-1'?' selected':''}>Unit-1</option><option value="Unit-2"${w.floor==='Unit-2'?' selected':''}>Unit-2</option><option value="Unit-3"${w.floor==='Unit-3'?' selected':''}>Unit-3</option></select>
-          <input id="editName-${w.id}" value="${esc(w.name)}" style="max-width:180px">
-          <select id="editRole-${w.id}" style="max-width:130px"><option value="operator"${w.role==='operator'?' selected':''}>Operator</option><option value="helper"${w.role==='helper'?' selected':''}>Helper</option></select>
-          <input id="editCard-${w.id}" value="${esc(w.cardNo||'')}" placeholder="Card Number" style="max-width:160px">
-          <select id="editOffday-${w.id}" style="max-width:150px"><option value="">Offday —</option>${['Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'].map(d=>`<option${w.offday===d?' selected':''}>${d}</option>`).join('')}</select>
-          <input id="editNote-${w.id}" value="${esc(w.occupiedNote||'')}" placeholder="Occupied" style="max-width:200px">
-          <button class="btn sm" onclick="saveWorker('${w.id}')">Save</button>
-          <button class="btn sm ghost" onclick="cancelEditWorker()">Cancel</button>
-        </div></div>`;
+        <div class="wform">
+          <div class="wf"><label>Floor</label><select id="editFloor-${w.id}"><option value="">Floor —</option><option value="Unit-1"${w.floor==='Unit-1'?' selected':''}>Unit-1</option><option value="Unit-2"${w.floor==='Unit-2'?' selected':''}>Unit-2</option><option value="Unit-3"${w.floor==='Unit-3'?' selected':''}>Unit-3</option></select></div>
+          <div class="wf"><label>Name</label><input id="editName-${w.id}" value="${esc(w.name)}"></div>
+          <div class="wf"><label>Role</label><select id="editRole-${w.id}"><option value="operator"${w.role==='operator'?' selected':''}>Operator</option><option value="helper"${w.role==='helper'?' selected':''}>Helper</option></select></div>
+          <div class="wf"><label>Card Number</label><input id="editCard-${w.id}" value="${esc(w.cardNo||'')}" placeholder="Card Number"></div>
+          <div class="wf"><label>Offday</label><select id="editOffday-${w.id}"><option value="">Offday —</option>${['Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'].map(d=>`<option${w.offday===d?' selected':''}>${d}</option>`).join('')}</select></div>
+          <div class="wf"><label>Occupied</label><input id="editNote-${w.id}" value="${esc(w.occupiedNote||'')}" placeholder="Occupied"></div>
+        </div>
+        <div class="wform-btns"><button class="btn sm" onclick="saveWorker('${w.id}')">Save</button><button class="btn sm ghost" onclick="cancelEditWorker()">Cancel</button></div></div>`;
       return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${w.floor?`<b>${esc(w.floor)}</b> <span class="muted small">·</span> `:''}<b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span>${w.offday?` <span class="muted small">· Offday: ${esc(w.offday)}</span>`:''}${w.role==='operator'?` <span class="badge ${w.present?'b-green':'b-grey'}">${w.present?'Present':'Absent'}</span>`:''}</span><span class="row">${occBtn}${isSS()?`<button class="btn sm ghost" onclick="editWorker('${w.id}')">Edit</button><button class="btn sm ghost" onclick="deleteWorker('${w.id}')">Delete</button>`:''}</span></div>`;
     };
     c.innerHTML=`<div class="card"><h3>👷 Workers</h3>
       <div class="muted" style="margin-bottom:10px">Operators: <b>${toBn(ops.length)}</b> · Helpers: <b>${toBn(helps.length)}</b> · Occupied: <b>${toBn(occ)}</b></div>
-      ${isSS()? `<div class="row" style="margin-bottom:12px;flex-wrap:wrap">
-        <select id="newWorkerFloor" style="max-width:130px"><option value="">Floor —</option><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option></select>
-        <input id="newWorkerName" placeholder="Name" style="max-width:180px">
-        <select id="newWorkerRole" style="max-width:130px"><option value="operator">Operator</option><option value="helper">Helper</option></select>
-        <input id="newWorkerCard" placeholder="Card Number" style="max-width:160px">
-        <select id="newWorkerOffday" style="max-width:150px"><option value="">Offday —</option><option>Saturday</option><option>Sunday</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select>
-        <input id="newWorkerNote" placeholder="Occupied" style="max-width:200px">
-        <button class="btn sm" onclick="addWorker()">Add Worker</button></div>`
+      ${isSS()? `<div class="wform">
+        <div class="wf"><label>Floor</label><select id="newWorkerFloor"><option value="">Floor —</option><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option></select></div>
+        <div class="wf"><label>Name</label><input id="newWorkerName" placeholder="Name"></div>
+        <div class="wf"><label>Role</label><select id="newWorkerRole"><option value="operator">Operator</option><option value="helper">Helper</option></select></div>
+        <div class="wf"><label>Card Number</label><input id="newWorkerCard" placeholder="Card Number"></div>
+        <div class="wf"><label>Offday</label><select id="newWorkerOffday"><option value="">Offday —</option><option>Saturday</option><option>Sunday</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></div>
+        <div class="wf"><label>Occupied</label><input id="newWorkerNote" placeholder="Occupied"></div>
+      </div>
+      <div class="wform-btns"><button class="btn" onclick="addWorker()">Add Worker</button></div>`
       : '<div class="note">Only Sample Supervisor can add workers.</div>'}
       <h4 style="margin:12px 0 4px">Operators <span class="muted small">(${toBn(ops.length)})</span></h4>
       ${ops.length? ops.map(row).join('') : '<p class="muted">No operators added yet.</p>'}
