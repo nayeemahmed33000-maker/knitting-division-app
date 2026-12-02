@@ -452,19 +452,26 @@ function ensureAudio(){
 }
 document.addEventListener('pointerdown', ()=>{ try{ ensureAudio(); }catch(e){} });
 function bell(times){
-  try{ if(navigator.vibrate) navigator.vibrate([200,100,200,100,200]); }catch(e){}
+  // Loud + vibration (Sir order 2026-12-02): strong buzz pattern + a
+  // two-tone chime (880 + 1318 Hz) at high gain, 5 times. Note the honest
+  // limit: this can only be as loud as the phone's own media volume —
+  // if the phone volume is low, no web page can make it louder.
+  try{ if(navigator.vibrate) navigator.vibrate([400,200,400,200,400,200,400]); }catch(e){}
   const ctx=ensureAudio(); if(!ctx) return;
   try{
     let t=ctx.currentTime;
-    for(let i=0;i<(times||3);i++){
-      const o=ctx.createOscillator(), g=ctx.createGain();
-      o.type='sine'; o.frequency.value=880;
-      g.gain.setValueAtTime(0.0001,t);
-      g.gain.exponentialRampToValueAtTime(0.25,t+0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001,t+0.6);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(t); o.stop(t+0.65);
-      t+=0.8;
+    const n=times||5;
+    for(let i=0;i<n;i++){
+      [[880,0.5],[1318,0.2]].forEach(([f,g0])=>{
+        const o=ctx.createOscillator(), g=ctx.createGain();
+        o.type='sine'; o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,t);
+        g.gain.exponentialRampToValueAtTime(g0,t+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t+0.75);
+      });
+      t+=0.85;
     }
   }catch(e){}
 }
@@ -476,7 +483,7 @@ function meetSetSeen(v){ try{ localStorage.setItem(meetSeenKey(), v); }catch(e){
 function meetGetRung(){ try{ return JSON.parse(localStorage.getItem(meetRungKey())||'[]'); }catch(e){ return []; } }
 function meetSetRung(a){ try{ localStorage.setItem(meetRungKey(), JSON.stringify(a)); }catch(e){} }
 function showMeetingPopup(m, kind){
-  bell(3);
+  bell(5);
   openModal(`<div style="text-align:center;padding:6px 0">
     <div style="font-size:44px">${kind==='time'?'⏰':'📅'}</div>
     <h3 style="margin:8px 0 4px">${kind==='time'?'Meeting Time!':'New Meeting'}</h3>
