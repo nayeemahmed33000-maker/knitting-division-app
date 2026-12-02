@@ -298,6 +298,13 @@ async function api(path, body){
       body: JSON.stringify(Object.assign({token: state.token}, body||{}))});
   }catch{ const e=new Error('Could not reach the server — check your connection and try again.'); e.network=true; throw e; }
   let data=null; try{ data=await res.json(); }catch{ const e=new Error('Could not read the server response'); e.status=res.status; throw e; }
+  if(res.status===401 && state.token){
+    // The session is gone (expired, PIN reset, or permissions changed by
+    // the Supervisor) — drop the dead login and show the login screen at
+    // once, instead of leaving the member stuck on error messages.
+    state.token=''; localStorage.removeItem('knit_token'); location.reload();
+    throw new Error('Your login has expired — please log in again.');
+  }
   if(!res.ok || data.error){ const e=new Error(data.error || data.message || ('Server error ('+res.status+')')); e.status=res.status; throw e; }
   return data;
 }
