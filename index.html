@@ -541,23 +541,31 @@ async function askPushPermission(){
   if(!('Notification' in window) || !('PushManager' in window)) return;
   if(Notification.permission!=='default') return;
   if(!hasMenu('meeting')) return;
-  const key='knit_push_asked_'+(state.me&&state.me.id?state.me.id:'anon');
+  // v2 key: ager version-ta prompt na dekhiyeo 'ajke jiggesh kora hoyeche'
+  // dag bosiye dito — oi purono dag ignore kore ajke abar ekbar jiggesh
+  // kora hobe.
+  const key='knit_push_asked2_'+(state.me&&state.me.id?state.me.id:'anon');
   let last=''; try{ last=localStorage.getItem(key)||''; }catch(e){}
   const todayDh=new Date(Date.now()+6*3600*1000).toISOString().slice(0,10);
   if(last===todayDh) return;
-  setTimeout(()=>{
-    if($('modal').classList.contains('open')) return;
-    if(Notification.permission!=='default') return;
-    // "Ajke jiggesh kora hoyeche" — sudhu tokhoni dagano hobe jokhon
-    // prompt-ta asholei dekhano holo (modal khola thakle na).
-    try{ localStorage.setItem(key, todayDh); }catch(e){}
-    openModal(`<div style="text-align:center;padding:6px 0">
+  // Prompt 1.5 sec pore; tokhon modal khola thakle 10 sec pore aro ekbar
+  // chesta — na hole oi din ar jiggesh kora hobe na.
+  const tryAsk=(retry)=>{
+    setTimeout(()=>{
+      if(Notification.permission!=='default') return;
+      if($('modal').classList.contains('open')){ if(retry) tryAsk(false); return; }
+      // "Ajke jiggesh kora hoyeche" — sudhu tokhoni dagano hobe jokhon
+      // prompt-ta asholei dekhano holo.
+      try{ localStorage.setItem(key, todayDh); }catch(e){}
+      openModal(`<div style="text-align:center;padding:6px 0">
       <div style="font-size:44px">🔔</div>
       <h3 style="margin:8px 0 4px">Meeting Notification On Korun</h3>
       <div class="muted">Meeting set hole ba meeting-er shomoy hole app bondho thakleo apnar phone-e notification ashbe.</div>
       <div style="margin-top:16px;display:flex;gap:8px;justify-content:center"><button class="btn" onclick="allowPush()">Allow</button><button class="btn ghost" onclick="closeModal()">Pore</button></div>
     </div>`);
-  }, 1500);
+    }, retry?10000:1500);
+  };
+  tryAsk(true);
 }
 async function allowPush(){
   closeModal();
