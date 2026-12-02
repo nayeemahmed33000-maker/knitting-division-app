@@ -271,6 +271,14 @@ const ROLES = {gm:'GM',manager:'Manager',assistant_manager:'Assistant Manager',p
 const roleBn = r => ROLES[r] || r || '—';
 const isGM = () => state.me && state.me.role === 'gm';
 const isSS = () => state.me && state.me.role === 'sample_supervisor';
+/* Menu + data-entry permissions (set by the Supervisor from the Team page).
+   members with no permissions saved keep today's full access. */
+const ALL_MENUS=['dashboard','machine','floorstatus','booking','programme','batch','yarn','knitcard','team','workers'];
+const MENU_LABELS={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',knitcard:'Knit Card',team:'Team',workers:'Workers'};
+const myPerms=()=> (state.me&&state.me.permissions)||null;
+const allowedMenus=()=>{ const p=myPerms(); if(!p||!p.menus) return ALL_MENUS.slice(); return p.menus.filter(m=>ALL_MENUS.includes(m)); };
+const hasMenu=(k)=> isSS() || allowedMenus().includes(k);
+const canEnterData=()=> isSS() || !myPerms() || myPerms().canEnterData!==false;
 let state = { me:null, token:localStorage.getItem('knit_token')||'', page:'dashboard', dash:null, bookings:[], programmes:[], yarn:[], team:[], machines:[], pinReg:[], feed:[], knitCards:[], fabricParams:[], batches:[] };
 const $ = id => document.getElementById(id);
 const showErr = (el,msg)=>{ const e=$(el); e.textContent=msg; e.style.display='block'; setTimeout(()=>e.style.display='none',6000); };
@@ -298,7 +306,7 @@ function toast(msg, ok){
   d.className= ok?'ok':'err'; d.style.display='block'; d.textContent=msg;
   c.prepend(d); setTimeout(()=>d.remove(), 5000); window.scrollTo(0,0);
 }
-function gmNote(){ return isGM()? '<div class="note">GM can only view — no new entries, edits or logs can be made.</div>':''; }
+function gmNote(){ return isGM()? '<div class="note">GM can only view — no new entries, edits or logs can be made.</div>':(!canEnterData()? '<div class="note">View only — data entry is off for your account.</div>':''); }
 function openModal(html){ $('modalBox').innerHTML=html; $('modal').classList.add('open'); }
 function closeModal(){ $('modal').classList.remove('open'); }
 $('modal').addEventListener('click', e=>{ if(e.target===$('modal')) closeModal(); });
@@ -356,8 +364,10 @@ $('setupForm').addEventListener('submit', async e=>{
 function enterApp(){
   $('loginScreen').style.display='none'; $('app').style.display='block';
   $('sideUserName').textContent=state.me.name||'—';
-  $('sideUserRole').textContent=roleBn(state.me.role)+(state.me.floorUnit?' · '+state.me.floorUnit:'');
+  $('sideUserRole').textContent=roleBn(state.me.role)+(state.me.floorUnit?' · '+state.me.floorUnit:'')+(canEnterData()?'':' · View only');
   $('teamNav').classList.toggle('hidden', !isSS());
+  // Menu permissions: hide the menus this member is not allowed to use.
+  document.querySelectorAll('.nav-item').forEach(b=>{ if(b.dataset.page && b.dataset.page!=='team') b.classList.toggle('hidden', !hasMenu(b.dataset.page)); });
   // The old dashboard cache was shared by everyone on this device — a
   // floor-scoped member could have seen another user's saved data. Drop it;
   // the cache is now per member (see renderDashboard).
@@ -378,6 +388,7 @@ function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classLis
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
   if(page==='team' && !isSS()){ toast('Only Sample Supervisor can view this page.'); return; }
+  if(!hasMenu(page)){ if(page!=='dashboard'){ toast('You do not have permission to use '+(MENU_LABELS[page]||page)+'.'); return go('dashboard'); } }
   state.page=page; try{ localStorage.setItem('knit_page', page); }catch(e){}
   closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
@@ -419,12 +430,12 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   c.innerHTML = gmNote() + `
     <div class="stat-grid">
       <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">Today's Knitting Production</div><div class="muted small">Rate: ${toBn(rate)}%</div></div>
-      <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">Today's New Bookings</div></div>
-      <div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">Yarn Demand</div></div>
-      <div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">Yarn Issue</div></div>
-      <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div></div>
-      <div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>
-      <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
+      ${hasMenu('booking')?`<div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">Today's New Bookings</div></div>`:''}
+      ${hasMenu('yarn')?`<div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">Yarn Demand</div></div>`:''}
+      ${hasMenu('yarn')?`<div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">Yarn Issue</div></div>`:''}
+      ${(hasMenu('machine')||hasMenu('floorstatus'))?`<div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div></div>`:''}
+      ${hasMenu('workers')?`<div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>`:''}
+      ${hasMenu('workers')?`<div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>`:''}
     </div>
     <div class="card"><h3>🕒 Latest Work Updates</h3>
       ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">No updates yet.</p>'}
@@ -441,18 +452,27 @@ async function renderDashboard(){
     const raw=localStorage.getItem(dck);
     if(raw){
       const cd=JSON.parse(raw);
-      if(cd && cd.d){ paintDashboard(cd.d, cd.m||{}, cd.b||{}, cd.y||{}, cd.p||{}, cd.at); painted=true; }
+      if(cd && cd.d){
+        // A permission change must never let a cached list from an
+        // old menu show up — drop the lists of menus not allowed now.
+        if(!hasMenu('machine')&&!hasMenu('floorstatus')) cd.m={machines:[]};
+        if(!hasMenu('booking')) cd.b={bookings:[]};
+        if(!hasMenu('yarn')) cd.y={demands:[]};
+        if(!hasMenu('programme')) cd.p={programmes:[]};
+        paintDashboard(cd.d, cd.m||{}, cd.b||{}, cd.y||{}, cd.p||{}, cd.at); painted=true; }
     }
   }catch(e){}
   if(!painted) c.innerHTML='<p class="muted">Loading…</p>';
   try{
     // All five lists in ONE parallel round (was five sequential waits).
+    // Only the lists of the menus this member is allowed to use are
+    // fetched — a closed menu's data is never even asked for.
     const [d, m, b, y, p] = await Promise.all([
       api('/api/dashboard'),
-      api('/api/machines/list').catch(()=>({machines:[]})),
-      api('/api/bookings/list').catch(()=>({bookings:[]})),
-      api('/api/yarn/list').catch(()=>({demands:[]})),
-      api('/api/programmes/list').catch(()=>({programmes:[]})),
+      (hasMenu('machine')||hasMenu('floorstatus')) ? api('/api/machines/list').catch(()=>({machines:[]})) : Promise.resolve({machines:[]}),
+      hasMenu('booking') ? api('/api/bookings/list').catch(()=>({bookings:[]})) : Promise.resolve({bookings:[]}),
+      hasMenu('yarn') ? api('/api/yarn/list').catch(()=>({demands:[]})) : Promise.resolve({demands:[]}),
+      hasMenu('programme') ? api('/api/programmes/list').catch(()=>({programmes:[]})) : Promise.resolve({programmes:[]}),
     ]);
     paintDashboard(d, m, b, y, p, 0);
     try{ localStorage.setItem(dck, JSON.stringify({at:Date.now(), d, m, b, y, p})); }catch(e){}
@@ -1826,8 +1846,9 @@ async function renderTeam(){
       <button class="btn ghost" onclick="teamAddForm()">+ Add Member</button></div>
     </div>
     <div class="card"><h3>Members (${toBn(state.team.length)})</h3>
-      ${state.team.length? state.team.map(m=>`<div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)">
-        <span><b>${esc(m.name)}</b> · ${roleBn(m.role)} ${m.shift? '· '+esc(m.shift):''} ${m.unit? '· '+esc(m.unit):''} ${m.floorUnit? '· <span class="badge b-green">Floor: '+esc(m.floorUnit)+'</span>':'· <span class="muted small">All Units</span>'}</span>
+      ${state.team.length? state.team.map(m=>{ const pm=m.permissions||null; const permSummary= pm? ((pm.menus? (pm.menus.length+' / '+ALL_MENUS.length+' menus') : 'All menus') + (pm.canEnterData===false?' · View only':' · Data entry')) : 'All menus · Data entry';
+        return `<div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)">
+        <span><b>${esc(m.name)}</b> · ${roleBn(m.role)} ${m.shift? '· '+esc(m.shift):''} ${m.unit? '· '+esc(m.unit):''} ${m.floorUnit? '· <span class="badge b-green">Floor: '+esc(m.floorUnit)+'</span>':'· <span class="muted small">All Units</span>'}<br><span class="muted small">${esc(permSummary)}</span></span>
         <span class="row">
           <select title="Floor (Unit) — kon floor-er data dekhte parbe" onchange="setMemberFloor('${m.id}', this.value)" style="max-width:120px">
             <option value=""${!m.floorUnit?' selected':''}>All Units</option>
@@ -1835,9 +1856,10 @@ async function renderTeam(){
             <option value="Unit-2"${m.floorUnit==='Unit-2'?' selected':''}>Unit-2</option>
             <option value="Unit-3"${m.floorUnit==='Unit-3'?' selected':''}>Unit-3</option>
           </select>
+          <button class="btn sm ghost" onclick="teamPermForm('${m.id}','${esc(m.name)}')">🔐 Permissions</button>
           <button class="btn sm ghost" onclick="teamPinForm('${m.id}','${esc(m.name)}')">🔑 Create / Reset PIN</button>
           <button class="btn sm danger" onclick="deleteMember('${m.id}','${esc(m.name)}')">Delete</button>
-        </span></div>`).join('') : '<p class="muted">No members yet.</p>'}
+        </span></div>`;}).join('') : '<p class="muted">No members yet.</p>'}
     </div>
     <div class="card"><h3>🔐 PIN Register</h3>
       <p class="muted small">PIN values are never shown here — only who, when, given by whom, and whether current or old.</p>
@@ -1871,6 +1893,29 @@ async function saveMember(){
 }
 async function setMemberFloor(memberId, floorUnit){
   try{ await api('/api/team/set-floor-unit',{memberId, floorUnit}); toast(floorUnit?('Floor set to '+floorUnit+'.'):('Floor cleared — All Units.'),1); renderTeam(); }catch(e){ toast(e.message); renderTeam(); }
+}
+/* ===== PER-MEMBER MENU + DATA-ENTRY PERMISSIONS ===== */
+function teamPermForm(memberId, name){
+  const m=(state.team||[]).find(x=>x.id===memberId)||{};
+  const p=m.permissions||null;
+  const menus=(p&&p.menus)? p.menus : ALL_MENUS.slice();
+  const entry=!p || p.canEnterData!==false;
+  openModal(`<h2>Permissions — ${esc(name)}</h2>
+    <p class="note">Kon kon menu use korte parbe ar data entry dite parbe kina — ekhane set korun. Save korar por oi member-ke abar login korte hobe, tokhon thekei notun niyom cholbe.</p>
+    <label>Menus — jeigulo khola thakbe</label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px">
+      ${ALL_MENUS.map(k=>`<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" class="perm-menu" value="${k}" ${menus.includes(k)?'checked':''} ${k==='dashboard'?'disabled':''}> ${MENU_LABELS[k]}${k==='dashboard'?' (must stay on)':''}</label>`).join('')}
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="permEntry" ${entry?'checked':''}> Data Entry — notun entry, edit, delete korte parbe</label>
+    <p class="muted small">Tick na thakle member shudhu dekhte parbe — kichu add/edit/delete korte parbe na.</p>
+    <div class="row" style="margin-top:14px"><button class="btn" onclick="savePermissions('${memberId}')">Save Permissions</button>
+    <button class="btn ghost" onclick="closeModal()">Cancel</button></div>`);
+}
+async function savePermissions(memberId){
+  const menus=ALL_MENUS.filter(k=> k==='dashboard' || (document.querySelector('.perm-menu[value="'+k+'"]')||{}).checked);
+  const canEnterData=!!($('permEntry')&&$('permEntry').checked);
+  try{ await api('/api/team/set-permissions',{memberId, permissions:{menus, canEnterData}});
+    toast('Permissions saved — the member must log in again.',1); closeModal(); renderTeam(); }catch(e){ toast(e.message); }
 }
 function teamPinForm(memberId, name){
   openModal(`<h2>Create / Reset PIN — ${esc(name)}</h2>
