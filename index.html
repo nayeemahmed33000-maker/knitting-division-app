@@ -671,9 +671,17 @@ function paintDashboard(d, m, b, y, p, cachedAt){
       <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
       <div class="stat"><div class="n">${toBn(t.todayOffday||0)}</div><div class="l">Today's Offday</div><div class="muted small">${offSmall}</div></div>
     </div>
+    <div class="card"><h3>🔔 Meeting Notifications</h3>
+      <div id="pushStatus">Checking…</div>
+      <div style="margin-top:8px"><button class="btn sm" id="pushBtn" onclick="pushBtnTap()">Notification On Korun</button></div>
+      <div class="muted small" style="margin-top:6px">Meeting set hole ba shomoy hole screen off thakleo ba app bondho thakleo notification ashbe — kintu tar jonno ekhane ekbar Allow dite hobe.</div>
+    </div>
     <div class="card"><h3>🕒 Latest Work Updates</h3>
       ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">No updates yet.</p>'}
     </div>${savedNote}`;
+  // Dashboard-er notification card: shob user-er jonno (menu charao) —
+  // jader ekhono Allow kora hoy ni, tara ekhan thekei on korte parbe.
+  refreshPushStatus();
 }
 async function renderDashboard(){
   // Speed: goto barer save kora data thakle sathe sathe dekhiye dao, tarpor notun data ene abar paint koro — khali "Loading…" dekhe boshe thakte hobe na.
