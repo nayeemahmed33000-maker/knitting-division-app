@@ -2,7 +2,7 @@
 // Static assets: cache-first. API calls: network-first, never cached.
 // Navigation / HTML: stale-while-revalidate — repeat visits open instantly
 // from cache while the newest version downloads in the background.
-const CACHE = 'knitting-app-v6';
+const CACHE = 'knitting-app-v7';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/config.js', '/icon-192.png', '/icon-512.png', '/logo.jpg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -41,4 +41,44 @@ self.addEventListener('fetch', (e) => {
     caches.open(CACHE).then((cc) => cc.put(e.request, c));
     return r;
   })));
+});
+
+// ---------- Web Push: meeting notification when the app is closed ----------
+// The Worker sends a bare trigger push (no payload). When one arrives, ask
+// the API which meeting it is about — the endpoint is public and returns
+// only the single most relevant upcoming meeting.
+const API_BASE = 'https://knitting-division-api.nayeemahmed33000.workers.dev';
+self.addEventListener('push', (e) => {
+  e.waitUntil(
+    fetch(API_BASE + '/api/meetings/latest-public', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        const m = d && d.meeting;
+        if (!m) return;
+        return self.registration.showNotification('📅 ' + (d.kind === 'time' ? 'Meeting Time!' : 'New Meeting'), {
+          body: m.topic + '\n📅 Meeting Date: ' + m.date + '\n🕐 Meeting Time: ' + (m.time || '—') + (m.venue ? '\n📍 Venue: ' + m.venue : ''),
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag: 'knit-meeting-' + m.id,
+          data: { url: '/' },
+          requireInteraction: true,
+        });
+      })
+      .catch(() => {})
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if ('focus' in c) return c.focus();
+      }
+      return self.clients.openWindow('/');
+    })
+  );
 });
