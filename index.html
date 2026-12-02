@@ -356,8 +356,12 @@ $('setupForm').addEventListener('submit', async e=>{
 function enterApp(){
   $('loginScreen').style.display='none'; $('app').style.display='block';
   $('sideUserName').textContent=state.me.name||'—';
-  $('sideUserRole').textContent=roleBn(state.me.role);
+  $('sideUserRole').textContent=roleBn(state.me.role)+(state.me.floorUnit?' · '+state.me.floorUnit:'');
   $('teamNav').classList.toggle('hidden', !isSS());
+  // The old dashboard cache was shared by everyone on this device — a
+  // floor-scoped member could have seen another user's saved data. Drop it;
+  // the cache is now per member (see renderDashboard).
+  try{ localStorage.removeItem('knit_dash_cache'); }catch(e){}
   // A refresh must land back on the page he was on, not always Dashboard.
   let saved=''; try{ saved=localStorage.getItem('knit_page')||''; }catch(e){}
   go(TITLES[saved] ? saved : 'dashboard');
@@ -428,10 +432,13 @@ function paintDashboard(d, m, b, y, p, cachedAt){
 }
 async function renderDashboard(){
   // Speed: goto barer save kora data thakle sathe sathe dekhiye dao, tarpor notun data ene abar paint koro — khali "Loading…" dekhe boshe thakte hobe na.
+  // Cache key is PER MEMBER — a floor-scoped member must never see another
+  // member's saved dashboard (machines, bookings, yarn, programmes).
+  const dck='knit_dash_cache_'+(state.me&&state.me.id?state.me.id:'anon');
   const c=$('content');
   let painted=false;
   try{
-    const raw=localStorage.getItem('knit_dash_cache');
+    const raw=localStorage.getItem(dck);
     if(raw){
       const cd=JSON.parse(raw);
       if(cd && cd.d){ paintDashboard(cd.d, cd.m||{}, cd.b||{}, cd.y||{}, cd.p||{}, cd.at); painted=true; }
@@ -448,7 +455,7 @@ async function renderDashboard(){
       api('/api/programmes/list').catch(()=>({programmes:[]})),
     ]);
     paintDashboard(d, m, b, y, p, 0);
-    try{ localStorage.setItem('knit_dash_cache', JSON.stringify({at:Date.now(), d, m, b, y, p})); }catch(e){}
+    try{ localStorage.setItem(dck, JSON.stringify({at:Date.now(), d, m, b, y, p})); }catch(e){}
   }catch(err){ if(!painted) c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
 function machineRowHTML(mc){
@@ -466,12 +473,13 @@ function machineRowHTML(mc){
     </span></div>`;
 }
 function machineAddFormHTML(){
+  const myFloor=(state.me&&state.me.floorUnit)?state.me.floorUnit:'';
   return `<div class="row" style="margin-top:12px;flex-wrap:wrap">
     <input id="newMachineNo" placeholder="Machine No. (e.g. M-12)" style="max-width:130px">
     <input id="newMachineDia" placeholder="Dia (e.g. 30)" style="max-width:100px">
     <input id="newMachineGauge" placeholder="Gauge (e.g. 24)" style="max-width:110px">
     <input id="newMachineBrand" placeholder="Brand (optional)" style="max-width:130px">
-    <select id="newMachineFloor" style="max-width:110px"><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option></select>
+    <select id="newMachineFloor" style="max-width:110px" ${myFloor?'disabled':''}>${myFloor?`<option value="${myFloor}">${myFloor}</option>`:`<option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option>`}</select>
     <select id="newMachineBlock" style="max-width:110px"><option value="">Block —</option><option value="A">Block A</option><option value="B">Block B</option></select>
     <button class="btn sm" ${isGM()?'disabled':''} onclick="addMachine()">Add Machine</button></div>`;
 }
@@ -604,6 +612,9 @@ async function renderFloorStatus(){
     ]);
     const all=mr.machines||mr.items||[];
     asgMachines=all; asgOps=(wr.workers||[]); asgList=(ar.assignments||[]);
+    // Floor-scoped member: their unit is forced — the dropdown is locked.
+    const myFloor=(state.me&&state.me.floorUnit)?state.me.floorUnit:'';
+    if(myFloor) fsUnit=myFloor;
     const machines=all.filter(m=>(fsUnit==='all'||(m.floor||'')===fsUnit)&&(fsBlock==='all'||(m.block||'')===fsBlock));
     const FLOORS=['Unit-1','Unit-2','Unit-3'];
     const groups=FLOORS.filter(f=>fsUnit==='all'||fsUnit===f).map(f=>({floor:f, list:machines.filter(m=>(m.floor||'')===f)}));
@@ -636,11 +647,11 @@ async function renderFloorStatus(){
     }).join('') : '<p class="muted">No operator assigned yet.</p>';
     c.innerHTML=`<div class="card"><h3>🏭 Floor Status</h3>
       <div class="row" style="margin-bottom:10px;flex-wrap:wrap">
-        <select id="fsUnit" style="max-width:150px" onchange="fsUnit=this.value; renderFloorStatus()">
-          <option value="all"${fsUnit==='all'?' selected':''}>All Units</option>
+        <select id="fsUnit" style="max-width:150px" ${myFloor?'disabled':''} onchange="fsUnit=this.value; renderFloorStatus()">
+          ${myFloor?`<option value="${myFloor}" selected>${myFloor}</option>`:`<option value="all"${fsUnit==='all'?' selected':''}>All Units</option>
           <option value="Unit-1"${fsUnit==='Unit-1'?' selected':''}>Unit-1</option>
           <option value="Unit-2"${fsUnit==='Unit-2'?' selected':''}>Unit-2</option>
-          <option value="Unit-3"${fsUnit==='Unit-3'?' selected':''}>Unit-3</option>
+          <option value="Unit-3"${fsUnit==='Unit-3'?' selected':''}>Unit-3</option>`}
         </select>
         <select id="fsBlock" style="max-width:150px" onchange="fsBlock=this.value; renderFloorStatus()">
           <option value="all"${fsBlock==='all'?' selected':''}>All Blocks</option>
@@ -1816,8 +1827,14 @@ async function renderTeam(){
     </div>
     <div class="card"><h3>Members (${toBn(state.team.length)})</h3>
       ${state.team.length? state.team.map(m=>`<div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)">
-        <span><b>${esc(m.name)}</b> · ${roleBn(m.role)} ${m.shift? '· '+esc(m.shift):''} ${m.unit? '· '+esc(m.unit):''}</span>
+        <span><b>${esc(m.name)}</b> · ${roleBn(m.role)} ${m.shift? '· '+esc(m.shift):''} ${m.unit? '· '+esc(m.unit):''} ${m.floorUnit? '· <span class="badge b-green">Floor: '+esc(m.floorUnit)+'</span>':'· <span class="muted small">All Units</span>'}</span>
         <span class="row">
+          <select title="Floor (Unit) — kon floor-er data dekhte parbe" onchange="setMemberFloor('${m.id}', this.value)" style="max-width:120px">
+            <option value=""${!m.floorUnit?' selected':''}>All Units</option>
+            <option value="Unit-1"${m.floorUnit==='Unit-1'?' selected':''}>Unit-1</option>
+            <option value="Unit-2"${m.floorUnit==='Unit-2'?' selected':''}>Unit-2</option>
+            <option value="Unit-3"${m.floorUnit==='Unit-3'?' selected':''}>Unit-3</option>
+          </select>
           <button class="btn sm ghost" onclick="teamPinForm('${m.id}','${esc(m.name)}')">🔑 Create / Reset PIN</button>
           <button class="btn sm danger" onclick="deleteMember('${m.id}','${esc(m.name)}')">Delete</button>
         </span></div>`).join('') : '<p class="muted">No members yet.</p>'}
@@ -1839,14 +1856,21 @@ function teamAddForm(){
     <label>Name *</label><input id="tmName">
     <label>Role</label><select id="tmRole">${Object.keys(ROLES).map(k=>`<option value="${k}">${ROLES[k]}</option>`).join('')}</select>
     <label>Shift</label><select id="tmShift"><option value="">—</option><option>Day</option><option>Night</option></select>
-    <label>Unit</label><input id="tmUnit" placeholder="e.g. Knitting-1">
+    <label>Duty / Section</label><input id="tmUnit" placeholder="e.g. General Duty">
+    <label>Floor (Unit) — kon floor-er data dekhte parbe</label><select id="tmFloorUnit"><option value="">All Units</option><option value="Unit-1">Unit-1</option><option value="Unit-2">Unit-2</option><option value="Unit-3">Unit-3</option></select>
+    <p class="note">Production Officer-er jonno Floor (Unit) ditei hobe — shei floor-er data-i shudhu dekhte parbe, onno floor-er ta parbe na.</p>
     <div class="row" style="margin-top:14px"><button class="btn" onclick="saveMember()">Add</button>
     <button class="btn ghost" onclick="closeModal()">Cancel</button></div>`);
 }
 async function saveMember(){
   const name=$('tmName').value.trim(); if(!name) return toast('Enter a name.');
-  try{ await api('/api/team/add',{name, role:$('tmRole').value, shift:$('tmShift').value, unit:$('tmUnit').value.trim()});
+  const role=$('tmRole').value, floorUnit=$('tmFloorUnit').value;
+  if(role==='production_officer' && !floorUnit) return toast('Production Officer-er jonno Floor (Unit) select korun.');
+  try{ await api('/api/team/add',{name, role, shift:$('tmShift').value, unit:$('tmUnit').value.trim(), floorUnit});
     toast('Member added.',1); closeModal(); renderTeam(); }catch(e){ toast(e.message); }
+}
+async function setMemberFloor(memberId, floorUnit){
+  try{ await api('/api/team/set-floor-unit',{memberId, floorUnit}); toast(floorUnit?('Floor set to '+floorUnit+'.'):('Floor cleared — All Units.'),1); renderTeam(); }catch(e){ toast(e.message); renderTeam(); }
 }
 function teamPinForm(memberId, name){
   openModal(`<h2>Create / Reset PIN — ${esc(name)}</h2>
