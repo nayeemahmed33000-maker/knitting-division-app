@@ -215,6 +215,8 @@ const toEn = s => String(s==null?'':s).replace(/[০-৯]/g, d=>BN[d]);
 const toBn = s => String(s==null?'':s);
 const fmtKg = n => (Number(n)||0).toLocaleString('en-US',{maximumFractionDigits:2});
 const fmtT = kg => fmtKg((Number(kg)||0)/1000);
+// Sir-er niyom (2026-12-02): ojon 0 hole kono unit (kg/ton) dekhabe na; 1000 KG-er kom hole KG dekhabe; 1000 KG hole ba beshi hole auto Ton-e bodle jabe.
+const fmtWeight = kg => { kg = Number(kg)||0; if (kg <= 0) return '0'; if (kg < 1000) return fmtKg(kg) + ' kg'; return fmtKg(kg/1000) + ' ton'; };
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const todayISO = () => new Date().toISOString().slice(0,10);
 const ROLES = {gm:'GM',manager:'Manager',assistant_manager:'Assistant Manager',production_officer:'Production Officer',programmer:'Programmer',line_supervisor:'Line Supervisor',floor_line:'Floor Line',sample_executive:'Sample Executive',sample_supervisor:'Sample Supervisor',sample_man:'Sample Man',yarn_demander:'Yarn Demander',merchandiser:'Merchandiser',operator:'Operator',helper:'Helper',other:'Other'};
@@ -372,10 +374,10 @@ async function renderDashboard(){
     const feed=(d.feed||d.updates||[]).slice(0,12);
     c.innerHTML = gmNote() + `
     <div class="stat-grid">
-      <div class="stat"><div class="n">${fmtKg(prod)} kg</div><div class="l">Today's Knitting Production</div><div class="muted small">Rate: ${toBn(rate)}%</div></div>
+      <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">Today's Knitting Production</div><div class="muted small">Rate: ${toBn(rate)}%</div></div>
       <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">Today's New Bookings</div></div>
-      <div class="stat"><div class="n">${fmtT(t.yarnDemandedKg||t.yarnDemanded||0)} tons</div><div class="l">Yarn Demand</div></div>
-      <div class="stat"><div class="n">${fmtT(t.yarnIssuedKg||t.yarnIssued||0)} tons</div><div class="l">Yarn Issue</div></div>
+      <div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">Yarn Demand</div></div>
+      <div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">Yarn Issue</div></div>
       <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div></div>
       <div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>
       <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
