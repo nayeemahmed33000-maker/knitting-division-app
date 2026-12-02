@@ -2,7 +2,7 @@
 // Static assets: cache-first. API calls: network-first, never cached.
 // Navigation / HTML: stale-while-revalidate — repeat visits open instantly
 // from cache while the newest version downloads in the background.
-const CACHE = 'knitting-app-v10';
+const CACHE = 'knitting-app-v11';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/config.js', '/icon-192.png', '/icon-512.png', '/logo.jpg', '/meeting-alarm.mp3'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -66,6 +66,7 @@ self.addEventListener('push', (e) => {
     tag: 'knit-meeting-fallback',
     data: { url: '/' },
     requireInteraction: true,
+    renotify: true,
     vibrate: [500, 200, 500, 200, 500, 200, 500],
     silent: false,
   });
@@ -81,6 +82,7 @@ self.addEventListener('push', (e) => {
           tag: 'knit-meeting-' + m.id,
           data: { url: '/' },
           requireInteraction: true,
+          renotify: true,
           // Loud attention: long vibration pattern. The sound itself is the
           // phone's notification sound at the phone's notification volume —
           // a web page cannot raise the system volume, only vibrate + stay.
