@@ -2,7 +2,7 @@
 // Static assets: cache-first. API calls: network-first, never cached.
 // Navigation / HTML: stale-while-revalidate — repeat visits open instantly
 // from cache while the newest version downloads in the background.
-const CACHE = 'knitting-app-v9';
+const CACHE = 'knitting-app-v10';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/config.js', '/icon-192.png', '/icon-512.png', '/logo.jpg', '/meeting-alarm.mp3'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -49,16 +49,31 @@ self.addEventListener('fetch', (e) => {
 // only the single most relevant upcoming meeting.
 const API_BASE = 'https://knitting-division-api.nayeemahmed33000.workers.dev';
 self.addEventListener('push', (e) => {
+  // Display off / Doze thakleo jeno baje: the phone may be slow to fetch
+  // in Doze, so if the meeting lookup does not answer within 8 seconds,
+  // still ring + vibrate with a generic note instead of staying silent.
+  // (If the lookup answers later, the real notification shows as well.)
+  const lookup = fetch(API_BASE + '/api/meetings/latest-public', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  }).then((r) => r.json()).catch(() => null);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 8000));
+  const fallback = () => self.registration.showNotification('📅 Meeting', {
+    body: 'A meeting is due — open the app to see it.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: 'knit-meeting-fallback',
+    data: { url: '/' },
+    requireInteraction: true,
+    vibrate: [500, 200, 500, 200, 500, 200, 500],
+    silent: false,
+  });
   e.waitUntil(
-    fetch(API_BASE + '/api/meetings/latest-public', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-    })
-      .then((r) => r.json())
+    Promise.race([lookup, timeout])
       .then((d) => {
         const m = d && d.meeting;
-        if (!m) return;
+        if (!m) return fallback();
         return self.registration.showNotification('📅 ' + (d.kind === 'time' ? 'Meeting Time!' : 'New Meeting'), {
           body: m.topic + '\n📅 Meeting Date: ' + m.date + '\n🕐 Meeting Time: ' + (m.time || '—') + (m.venue ? '\n📍 Venue: ' + m.venue : ''),
           icon: '/icon-192.png',
@@ -73,7 +88,7 @@ self.addEventListener('push', (e) => {
           silent: false,
         });
       })
-      .catch(() => {})
+      .catch(() => fallback())
   );
 });
 self.addEventListener('notificationclick', (e) => {
