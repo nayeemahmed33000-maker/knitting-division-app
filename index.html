@@ -490,7 +490,7 @@ function showMeetingPopup(m, kind){
     <div style="font-size:18px;font-weight:700">${esc(m.topic)}</div>
     <div style="margin-top:10px;font-size:16px">📅 Meeting Date: <b>${esc(m.date)}</b><br>🕐 Meeting Time: <b>${esc(m.time||'—')}</b>${m.venue?`<br>📍 Venue: <b>${esc(m.venue)}</b>`:''}</div>
     ${m.agenda?`<div class="muted" style="margin-top:8px">${esc(m.agenda)}</div>`:''}
-    <div style="margin-top:16px"><button class="btn" onclick="closeModal()">Dekhechi</button></div>
+    <div style="margin-top:16px"><button class="btn" onclick="closeModal()">Got it</button></div>
   </div>`);
 }
 async function checkMeetingPopup(){
