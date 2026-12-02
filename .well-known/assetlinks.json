@@ -1,0 +1,1 @@
+[{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": "com.knittingdivision.app", "sha256_cert_fingerprints": ["9B:8C:7E:B8:43:47:88:E8:3C:DA:31:65:C8:B0:DB:4B:6F:57:8A:52:DD:5D:4C:AF:46:24:83:52:49:27:E1:39"]}}]
