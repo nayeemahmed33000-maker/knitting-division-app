@@ -545,10 +545,12 @@ async function askPushPermission(){
   let last=''; try{ last=localStorage.getItem(key)||''; }catch(e){}
   const todayDh=new Date(Date.now()+6*3600*1000).toISOString().slice(0,10);
   if(last===todayDh) return;
-  try{ localStorage.setItem(key, todayDh); }catch(e){}
   setTimeout(()=>{
     if($('modal').classList.contains('open')) return;
     if(Notification.permission!=='default') return;
+    // "Ajke jiggesh kora hoyeche" — sudhu tokhoni dagano hobe jokhon
+    // prompt-ta asholei dekhano holo (modal khola thakle na).
+    try{ localStorage.setItem(key, todayDh); }catch(e){}
     openModal(`<div style="text-align:center;padding:6px 0">
       <div style="font-size:44px">🔔</div>
       <h3 style="margin:8px 0 4px">Meeting Notification On Korun</h3>
@@ -563,6 +565,36 @@ async function allowPush(){
     const perm=await Notification.requestPermission();
     if(perm==='granted') await ensurePushSubscription();
   }catch(e){}
+  refreshPushStatus();
+}
+// Meeting page-er notification card: ashol obostha dekhay (On / ekhono on
+// hoy ni / Blocked) ar button theke sorasori Allow kora jay — auto-prompt
+// kono karone na ashle etai nishchit poth.
+function refreshPushStatus(){
+  const el=$('pushStatus'); if(!el) return;
+  const btn=$('pushBtn'); if(!btn) return;
+  if(!('Notification' in window) || !('PushManager' in window)){
+    el.textContent='Ei phone/browser-e notification chole na.';
+    btn.style.display='none'; return;
+  }
+  const p=Notification.permission;
+  if(p==='granted'){
+    el.innerHTML='🔔 Notification <b>On</b> ache — meeting set hole ba shomoy hole app bondho thakleo notification ashbe.';
+    btn.style.display='none';
+  }else if(p==='denied'){
+    el.innerHTML='🔕 Notification <b>Blocked</b> ache. Browser-er site settings theke Allow korte hobe: Chrome-e address bar-er pasher lock icon → Site settings → Notifications → Allow.';
+    btn.style.display='none';
+  }else{
+    el.textContent='🔔 Meeting notification ekhono on kora hoy ni.';
+    btn.style.display=''; btn.textContent='Notification On Korun';
+  }
+}
+async function pushBtnTap(){
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm==='granted') await ensurePushSubscription();
+  }catch(e){}
+  refreshPushStatus();
 }
 
 /* ===== DASHBOARD ===== */
@@ -1319,6 +1351,10 @@ async function renderMeetings(){
     };
     c.innerHTML=`<div class="card"><h3>📅 Meeting</h3>
       <div class="muted" style="margin-bottom:10px">Upcoming: <b>${toBn(up.length)}</b> · Past: <b>${toBn(past.length)}</b></div>
+      <div style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px">
+        <div id="pushStatus" class="muted">Checking notification…</div>
+        <div style="margin-top:8px"><button class="btn sm" id="pushBtn" onclick="pushBtnTap()">Notification On Korun</button></div>
+      </div>
       ${canEdit('meeting')? `<div class="wform">
         <div class="wf"><label>Topic</label><input id="newMeetTopic" placeholder="Meeting topic"></div>
         <div class="wf"><label>Date</label><input type="date" id="newMeetDate" value="${todayDh}"></div>
@@ -1334,6 +1370,7 @@ async function renderMeetings(){
       <h4 style="margin:12px 0 4px">Past <span class="muted small">(${toBn(past.length)})</span></h4>
       ${past.length? past.map(row).join('') : '<p class="muted">No past meeting.</p>'}
     </div>`;
+    refreshPushStatus();
   }catch(e){ c.innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
 }
 async function addMeeting(){
