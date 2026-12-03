@@ -96,6 +96,13 @@ h3{font-size:16px;margin-bottom:8px}
 .stat{background:linear-gradient(180deg,#fdf8ea,#f3e8c9);border:1px solid #cbb27f;border-radius:14px;padding:14px;box-shadow:0 5px 12px rgba(60,40,10,.28),inset 0 1px 0 rgba(255,255,255,.85);outline:1.5px dashed rgba(120,90,40,.38);outline-offset:-6px}
 .stat .n{font-size:26px;font-weight:900;color:#3d4d12;line-height:1.1;text-shadow:0 1px 0 rgba(255,255,255,.7),0 -1px 1px rgba(0,0,0,.18)}
 .stat .l{font-size:13px;color:var(--mut);font-weight:600}
+/* ---- Weight page: running-machine boxes ---- */
+.mbox-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.mbox{background:linear-gradient(180deg,#fdf8ea,#f3e8c9);border:1.5px solid #b89b62;border-radius:12px;padding:12px 6px 10px;text-align:center;box-shadow:0 3px 0 #a68b52,0 4px 8px rgba(60,40,10,.25),inset 0 1px 0 rgba(255,255,255,.8)}
+.mbox:active{transform:translateY(2px);box-shadow:0 1px 0 #a68b52,0 2px 4px rgba(60,40,10,.25),inset 0 1px 0 rgba(255,255,255,.8)}
+.mbox .mn{font-size:24px;font-weight:900;color:#3d4d12;line-height:1.1;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.mbox .mo{font-size:11px;color:#7a6f5d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbox .mk{font-size:12px;font-weight:700;color:#8a6d1f;margin-top:2px}
 .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .tab{padding:8px 16px;border-radius:20px;border:1.5px solid #b89b62;background:linear-gradient(180deg,#fdf8ea,#f3e8c9);color:var(--lime-dd);font-weight:700;box-shadow:0 2px 0 #a68b52,inset 0 1px 0 rgba(255,255,255,.8)}
 .tab.active{background:linear-gradient(180deg,#6b8a20,#465a14);color:#fff;box-shadow:0 2px 0 #2f3a0d,inset 0 1px 0 rgba(255,255,255,.4)}
@@ -674,7 +681,7 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   const runSmall=((t.runSplit||[]).map(r=> r.unit+': Double '+toBn(r.double||0)+', Single '+toBn(r.single||0)).join(', ')) || 'None running';
   // The server sends the feed as recentUpdates [{kind, kg, date, by, at}] —
   // map it to the title/detail/date shape the template below renders.
-  const feed=((d.recentUpdates||d.feed||d.updates||[]).slice(0,12)).map(f=> (f.title||f.text) ? f : {title: (f.kind==='programme'?'Programme':'Booking')+' production — '+fmtWeight(f.kg||0), detail: f.by?('by '+f.by):'', date: f.date||''});
+  const feed=((d.recentUpdates||d.feed||d.updates||[]).slice(0,12)).map(f=> (f.title||f.text) ? f : {title: (f.machineNo ? 'Machine '+f.machineNo : (f.kind==='programme'?'Programme':'Booking'))+' production — '+fmtWeight(f.kg||0), detail: f.by?('by '+f.by):'', date: f.date||''});
   const c=$('content');
   const savedNote=cachedAt? `<p class="muted small">Showing saved data from ${new Date(cachedAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} — refreshing…</p>` : '';
   c.innerHTML = gmNote() + `
@@ -737,10 +744,11 @@ async function renderDashboard(){
 async function renderWeight(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
   try{
-    const [d, b, bt] = await Promise.all([
+    const [d, b, bt, rm] = await Promise.all([
       api('/api/dashboard').catch(()=>({today:{}})),
       api('/api/bookings/list').catch(()=>({bookings:[]})),
       api('/api/batches/list',{limit:1, offset:0}).catch(()=>({total:0,totalWeight:0})),
+      api('/api/weight/running-machines').catch(()=>({machines:[]})),
     ]);
     const t=d.today||d;
     const prod=Number(t.productionKg||t.todayProductionKg||0);
@@ -750,6 +758,24 @@ async function renderWeight(){
     const yarnDem=Number(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0));
     const yarnIss=Number(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0));
     const bTotal=Number(bt.total||0), bWeight=Number(bt.totalWeight||0);
+    // Running machines, floor-wise (Sir 2026-12-03): box-e tip dile popup-e
+    // fabric-er ojon likhe production-e jog kora jay.
+    state.runningMachines=rm.machines||[];
+    const order=['Unit-1','Unit-2','Unit-3'];
+    const byFloor={};
+    state.runningMachines.forEach(m=>{ const f=m.floor||'No Unit'; (byFloor[f]=byFloor[f]||[]).push(m); });
+    const floors=Object.keys(byFloor).sort((a,b)=>{ const ia=order.indexOf(a), ib=order.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib) || String(a).localeCompare(String(b)); });
+    const machHTML = state.runningMachines.length? floors.map(f=>`
+      <div class="card"><h3>🏭 ${esc(f)} — Running Machines (${toBn(byFloor[f].length)})</h3>
+        <div class="mbox-grid">${byFloor[f].map(m=>`
+          <button class="mbox" onclick="openMachineLog('${m.id}')">
+            <div class="mn">${esc(m.machineNo)}</div>
+            <div class="mo">${esc(m.operator||'—')}</div>
+            <div class="mk">Today: ${fmtKg(m.todayKg||0)} kg</div>
+          </button>`).join('')}
+        </div>
+        <p class="muted small" style="margin-top:8px">Machine-er box-e tip din, tarpor roll-er ojon (kg) likhe Save korun — production-e sathe sathe jog hobe.</p></div>`).join('')
+      : '<div class="card"><h3>🏭 Running Machines</h3><p class="muted">No machines running.</p></div>';
     c.innerHTML = gmNote() + `
     <div class="stat-grid">
       <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">Today's Knitting Production</div></div>
@@ -759,6 +785,7 @@ async function renderWeight(){
       <div class="stat"><div class="n">${fmtWeight(yarnDem)}</div><div class="l">Yarn Demand</div></div>
       <div class="stat"><div class="n">${fmtWeight(yarnIss)}</div><div class="l">Yarn Issue</div></div>
     </div>
+    ${machHTML}
     <div class="card"><h3>📋 Booking-wise Weight</h3>
       ${bookings.length? `<div style="overflow-x:auto"><table>
         <tr><th>Booking No</th><th>Buyer</th><th>Date</th><th style="text-align:right">Gray (kg)</th><th style="text-align:right">Finish (kg)</th></tr>
@@ -768,6 +795,33 @@ async function renderWeight(){
     </div>
     <p class="muted small">1000 kg-er kom hole kg, 1000 kg ba tar beshi hole ton-e dekhano hoy. Batch-er bistarito Batch page-e, yarn-er bistarito Yarn Demand page-e paben.</p>`;
   }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+let machineLogTarget=null;
+function openMachineLog(id){
+  const m=(state.runningMachines||[]).find(x=>x.id===id); if(!m) return;
+  machineLogTarget={id:m.id, no:m.machineNo};
+  openModal(`
+    <h2>Machine ${esc(m.machineNo)}</h2>
+    <p class="muted">${esc(m.floor||'')}${m.operator? ' · Operator: <b>'+esc(m.operator)+'</b>':''} · Today so far: <b>${fmtKg(m.todayKg||0)} kg</b></p>
+    <div><label>Fabric Weight (kg) — ek roll-er ojon</label><input id="mLogKg" inputmode="decimal" placeholder="e.g. 20"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" onclick="saveMachineLog()">Save Production</button>
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+    </div>
+    <p class="muted small" style="margin-top:8px">Save korle ajker production-e jog hobe — dashboard-er Today's Production ar ei page-er card-e sathe sathe bere jabe.</p>`);
+  setTimeout(()=>{ const el=$('mLogKg'); if(el) el.focus(); }, 50);
+}
+async function saveMachineLog(){
+  if(!machineLogTarget) return;
+  const kg=Number(toEn(($('mLogKg')||{}).value||''));
+  if(!(kg>0)) return toast('Enter the weight in kg.');
+  try{
+    await api('/api/weight/log-production',{machineId:machineLogTarget.id, kg});
+    closeModal();
+    toast('Production saved: '+fmtKg(kg)+' kg — Machine '+machineLogTarget.no, 1);
+    machineLogTarget=null;
+    renderWeight();
+  }catch(e){ toast(e.message); }
 }
 function machineRowHTML(mc){
   const bits=[];
