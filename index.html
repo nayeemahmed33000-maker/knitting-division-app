@@ -713,7 +713,6 @@ function paintDashboard(d, m, b, y, p, cachedAt){
     </div></div>
     <div class="stat-grid">
       <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">${isTodayRange? "Today's Knitting Production" : 'Knitting Production · '+rangeLbl}</div>${rate!=null? `<div class="muted small">Rate: ${toBn(rate)}%</div>`:''}</div>
-      <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">${isTodayRange? "Today's New Bookings" : 'New Bookings · '+rangeLbl}</div></div>
       <div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">${isTodayRange? 'Yarn Demand' : 'Yarn Demand · '+rangeLbl}</div></div>
       <div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">${isTodayRange? 'Yarn Issue' : 'Yarn Issue · '+rangeLbl}</div></div>
       <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div><div class="muted small">${runSmall}</div></div>
