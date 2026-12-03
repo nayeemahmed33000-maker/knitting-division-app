@@ -663,6 +663,9 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   const offByUnit={};
   (t.todayOffdayList||[]).forEach(w=>{ const u=w.floor||'No Unit'; offByUnit[u]=(offByUnit[u]||0)+1; });
   const offSmall=Object.keys(offByUnit).sort().map(u=> u+': '+toBn(offByUnit[u])).join(', ') || 'None today';
+  // Double/Single split under Machines Running (Sir 2026-12-03):
+  // "Unit-2: Double 1, Single 2" — unit-wise, no names.
+  const runSmall=((t.runSplit||[]).map(r=> r.unit+': Double '+toBn(r.double||0)+', Single '+toBn(r.single||0)).join(', ')) || 'None running';
   // The server sends the feed as recentUpdates [{kind, kg, date, by, at}] —
   // map it to the title/detail/date shape the template below renders.
   const feed=((d.recentUpdates||d.feed||d.updates||[]).slice(0,12)).map(f=> (f.title||f.text) ? f : {title: (f.kind==='programme'?'Programme':'Booking')+' production — '+fmtWeight(f.kg||0), detail: f.by?('by '+f.by):'', date: f.date||''});
@@ -674,7 +677,7 @@ function paintDashboard(d, m, b, y, p, cachedAt){
       <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">Today's New Bookings</div></div>
       <div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">Yarn Demand</div></div>
       <div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">Yarn Issue</div></div>
-      <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div></div>
+      <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div><div class="muted small">${runSmall}</div></div>
       <div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>
       <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
       <div class="stat"><div class="n">${toBn(t.todayOffday||0)}</div><div class="l">Today's Offday</div><div class="muted small">${offSmall}</div></div>
