@@ -866,15 +866,17 @@ function editAssignment(id){
   renderFloorStatus(); window.scrollTo(0,0);
 }
 function clearAsgForm(){ asgWorkerId=''; asgOpQuery=''; asgM1=''; asgM2=''; asgEditId=''; renderFloorStatus(); }
-// ---- Helper Working (Sir 2026-12-03): Floor Status-e helper option —
-// Card No. ba nam diye khujun, select kore Save chaple helper ajke
-// Working hobe (Dashboard-e Helpers Active barbe). Free korle nambe.
+// ---- Helper Working (Sir 2026-12-03): Floor Status-e Working option —
+// Card No. ba nam diye khujun, select kore Save chaple worker ajke
+// Working hobe (Dashboard-e Active barbe). Free korle nambe.
+// Sir 2026-12-03 10:30: helper charao operator-o ekhan theke set kora
+// jay — machine assignment charai.
 function hlprSearch(q){
   hlprQuery=q;
   const box=$('hlprList'); if(!box) return;
   const query=(q||'').toLowerCase().trim();
-  const list=asgOps.filter(w=>w.role==='helper').filter(w=>!query||(w.name||'').toLowerCase().includes(query)||(w.cardNo||'').toLowerCase().includes(query)).slice(0,8);
-  box.innerHTML=list.length? list.map(w=>`<div style="padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--line)" onmousedown="hlprPick('${w.id}')"><b>${esc(w.name)}</b> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span>${w.occupied?' <span class="badge b-green">Working</span>':''}</div>`).join('') : '<div class="muted small" style="padding:8px 10px">No helper found.</div>';
+  const list=asgOps.filter(w=>!query||(w.name||'').toLowerCase().includes(query)||(w.cardNo||'').toLowerCase().includes(query)).slice(0,8);
+  box.innerHTML=list.length? list.map(w=>`<div style="padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--line)" onmousedown="hlprPick('${w.id}')"><b>${esc(w.name)}</b> <span class="badge">${w.role==='helper'?'Helper':'Operator'}</span> <span class="muted small">· Card No: ${esc(w.cardNo||'—')}</span>${w.occupied?' <span class="badge b-green">Working</span>':''}</div>`).join('') : '<div class="muted small" style="padding:8px 10px">No worker found.</div>';
   box.style.display='block';
 }
 function hlprPick(id){
@@ -884,17 +886,17 @@ function hlprPick(id){
   const box=$('hlprList'); if(box) box.style.display='none';
 }
 async function saveHelperWorking(){
-  if(!hlprId){ toast('Please select a helper.'); return; }
+  if(!hlprId){ toast('Please select a helper or operator.'); return; }
   try{
-    await api('/api/assignments/helper-working',{workerId:hlprId,working:1});
-    toast('Helper marked working.',1);
+    await api('/api/assignments/mark-working',{workerId:hlprId,working:1});
+    toast('Marked working.',1);
     hlprId=''; hlprQuery='';
     renderFloorStatus();
   }catch(e){ toast(e.message); }
 }
 async function freeHelper(id){
-  if(!confirm('Free this helper?')) return;
-  try{ await api('/api/assignments/helper-working',{workerId:id,working:0}); toast('Helper freed.',1); renderFloorStatus(); }catch(e){ toast(e.message); }
+  if(!confirm('Free this worker?')) return;
+  try{ await api('/api/assignments/mark-working',{workerId:id,working:0}); toast('Freed.',1); renderFloorStatus(); }catch(e){ toast(e.message); }
 }
 async function deleteAssignment(id){
   if(!confirm('Delete this assignment?')) return;
@@ -943,24 +945,28 @@ async function renderFloorStatus(){
         ${canEdit('floorstatus')?`<span class="row"><button class="btn sm ghost" onclick="editAssignment('${a.id}')">Edit</button><button class="btn sm ghost" onclick="deleteAssignment('${a.id}')">Delete</button></span>`:''}
       </div>`;
     }).join('') : '<p class="muted">No operator assigned yet.</p>';
-    // Helpers Working (Sir 2026-12-03): Floor Status-e helper option.
-    const workingHelpers=asgOps.filter(w=>w.role==='helper'&&w.occupied).filter(w=>fsUnit==='all'||(w.floor||'')===fsUnit);
+    // Working box (Sir 2026-12-03): Floor Status-e helper option — pore
+    // operator-o jog holo (10:30): helper ba operator, Card No. diye
+    // set kore Save chaple ajke Working hoy.
+    const workingList=asgOps.filter(w=>w.occupied).filter(w=>fsUnit==='all'||(w.floor||'')===fsUnit);
+    const workingHelpersN=workingList.filter(w=>w.role==='helper').length;
+    const workingOperatorsN=workingList.filter(w=>w.role==='operator').length;
     const hlprForm=canEdit('floorstatus')? `<div style="margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px">
-      <b>Helper Working</b> <span class="muted small">— ajke kotojon helper kaj kortese</span>
+      <b>Helper & Operator Working</b> <span class="muted small">— helper ba operator, Card No. diye set korun</span>
       <div class="row" style="margin-top:10px;flex-wrap:wrap;align-items:flex-start">
         <div style="position:relative;flex:1;min-width:200px">
-          <input id="hlprInput" placeholder="Helper khujun — nam ba Card No." value="${esc(hlprQuery)}" oninput="hlprSearch(this.value)" onfocus="hlprSearch(this.value)" onblur="setTimeout(()=>{const b=$('hlprList'); if(b) b.style.display='none';},150)" autocomplete="off">
+          <input id="hlprInput" placeholder="Helper ba Operator khujun — nam ba Card No." value="${esc(hlprQuery)}" oninput="hlprSearch(this.value)" onfocus="hlprSearch(this.value)" onblur="setTimeout(()=>{const b=$('hlprList'); if(b) b.style.display='none';},150)" autocomplete="off">
           <div id="hlprList" style="display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:8px;z-index:60;max-height:220px;overflow-y:auto;box-shadow:0 4px 16px rgba(0,0,0,.15)"></div>
         </div>
         <button class="btn sm" onclick="saveHelperWorking()">Save</button>
       </div>
-      <div class="muted small" style="margin-top:6px">Helper select korun, tarpor Save chaple se ajke Working hobe — Dashboard-e Helpers Active barbe.</div>
+      <div class="muted small" style="margin-top:6px">Helper ba Operator select korun, tarpor Save chaple se ajke Working hobe — Dashboard-e Active barbe. Machine assignment lage na.</div>
     </div>`
     : '';
-    const hlprRows=workingHelpers.length? workingHelpers.map(w=>`<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)">
-        <span><b>${esc(w.name)}</b> <span class="badge b-green">Working</span> <span class="muted small">· Card No: ${esc(w.cardNo||'—')} · ${esc(w.floor||'')}</span></span>
+    const hlprRows=workingList.length? workingList.map(w=>`<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)">
+        <span><b>${esc(w.name)}</b> <span class="badge">${w.role==='helper'?'Helper':'Operator'}</span> <span class="badge b-green">Working</span> <span class="muted small">· Card No: ${esc(w.cardNo||'—')} · ${esc(w.floor||'')}</span></span>
         ${canEdit('floorstatus')?`<button class="btn sm ghost" onclick="freeHelper('${w.id}')">Free</button>`:''}
-      </div>`).join('') : '<p class="muted">No helper working yet.</p>';
+      </div>`).join('') : '<p class="muted">No worker working yet.</p>';
     c.innerHTML=`<div class="card"><h3>🏭 Floor Status</h3>
       <div class="row" style="margin-bottom:10px;flex-wrap:wrap">
         <select id="fsUnit" style="max-width:150px" ${myFloor?'disabled':''} onchange="fsUnit=this.value; renderFloorStatus()">
@@ -975,12 +981,12 @@ async function renderFloorStatus(){
           <option value="B"${fsBlock==='B'?' selected':''}>Block B</option>
         </select>
       </div>
-      <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(total)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(total-run)}</b> · Operators Present: <b>${toBn(asgList.length)}</b> · Helpers Working: <b>${toBn(workingHelpers.length)}</b></div>
+      <div class="muted" style="margin-bottom:10px">Total: <b>${toBn(total)}</b> · Running: <b>${toBn(run)}</b> · Stopped: <b>${toBn(total-run)}</b> · Operators Present: <b>${toBn(asgList.length)}</b> · Helpers Working: <b>${toBn(workingHelpersN)}</b> · Operators Working: <b>${toBn(workingOperatorsN)}</b></div>
       ${asgForm}
       <h4 style="margin:12px 0 4px">Operator Assignments <span class="muted small">(${toBn(asgList.length)})</span></h4>
       ${asgRows}
       ${hlprForm}
-      <h4 style="margin:12px 0 4px">Helpers Working <span class="muted small">(${toBn(workingHelpers.length)})</span></h4>
+      <h4 style="margin:12px 0 4px">Helpers & Operators Working <span class="muted small">(${toBn(workingList.length)})</span></h4>
       ${hlprRows}
       ${machines.length? groups.filter(g=>g.list.length).map(g=>{
         const gr=g.list.filter(x=>x.status==='running').length;
