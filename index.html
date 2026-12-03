@@ -832,14 +832,27 @@ function openMachineLog(id){
   machineLogTarget={id:m.id, no:m.machineNo};
   openModal(`
     <h2>Machine ${esc(m.machineNo)}</h2>
-    <p class="muted">${esc(m.floor||'')}${m.operator? ' · Operator: <b>'+esc(m.operator)+'</b>':''} · Today so far: <b>${fmtKg(m.todayKg||0)} kg</b></p>
+    <p class="muted">${esc(m.floor||'')}${m.operator? ' · Operator: <b>'+esc(m.operator)+'</b>':''} · <span id="mLogToday">Today so far: <b>${fmtKg(m.todayKg||0)} kg</b></span></p>
     <div><label>Fabric Weight (kg) — ek roll-er ojon</label><input id="mLogKg" inputmode="decimal" placeholder="e.g. 20"></div>
     <div class="row" style="margin-top:12px">
       <button class="btn" onclick="saveMachineLog()">Save Production</button>
-      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn ghost" onclick="closeModal()">Close</button>
     </div>
-    <p class="muted small" style="margin-top:8px">Save korle ajker production-e jog hobe — dashboard-er Today's Production ar ei page-er card-e sathe sathe bere jabe.</p>`);
+    <h3 style="margin-top:16px">Today's Entries</h3>
+    <div id="mLogList"><p class="muted">Loading…</p></div>
+    <p class="muted small" style="margin-top:8px">Save korle ajker production-e jog hobe — dashboard-er Today's Production ar ei page-er card-e sathe sathe bere jabe. Bhul entry muche dite tar pasher Delete chapben. Popup khula thakbe, porer roll-er ojon likhe abar Save korte parben.</p>`);
   setTimeout(()=>{ const el=$('mLogKg'); if(el) el.focus(); }, 50);
+  refreshMachineLogList();
+}
+async function refreshMachineLogList(){
+  const el=$('mLogList'); if(!el || !machineLogTarget) return;
+  try{
+    const r=await api('/api/weight/machine-logs',{machineId:machineLogTarget.id});
+    const logs=r.logs||[];
+    const tot=logs.reduce((s,x)=>s+Number(x.kg||0),0);
+    const tEl=$('mLogToday'); if(tEl) tEl.innerHTML='Today so far: <b>'+fmtKg(tot)+' kg</b>';
+    el.innerHTML = logs.length? logs.map(l=>`<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${fmtKg(l.kg)} kg</b> <span class="muted small">· ${esc(l.byName||'')} · ${esc(new Date(l.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}</span></span><button class="btn sm danger" onclick="deleteMachineLog('${l.id}')">🗑️ Delete</button></div>`).join('') : '<p class="muted">No entries today yet.</p>';
+  }catch(e){ el.innerHTML='<p class="muted">Could not load entries.</p>'; }
 }
 async function saveMachineLog(){
   if(!machineLogTarget) return;
@@ -847,9 +860,19 @@ async function saveMachineLog(){
   if(!(kg>0)) return toast('Enter the weight in kg.');
   try{
     await api('/api/weight/log-production',{machineId:machineLogTarget.id, kg});
-    closeModal();
+    $('mLogKg').value='';
     toast('Production saved: '+fmtKg(kg)+' kg — Machine '+machineLogTarget.no, 1);
-    machineLogTarget=null;
+    refreshMachineLogList();
+    renderWeight();
+    setTimeout(()=>{ const el=$('mLogKg'); if(el) el.focus(); }, 50);
+  }catch(e){ toast(e.message); }
+}
+async function deleteMachineLog(logId){
+  if(!confirm('Delete this entry?')) return;
+  try{
+    await api('/api/weight/delete-log',{logId});
+    toast('Entry deleted.', 1);
+    refreshMachineLogList();
     renderWeight();
   }catch(e){ toast(e.message); }
 }
