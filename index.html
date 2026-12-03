@@ -653,8 +653,10 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   const pb=$('progBadge'); pb.textContent=run? toBn(run):''; pb.classList.toggle('hidden', !run);
   const t=d.today||d; const prod=Number(t.productionKg||t.todayProductionKg||0);
   const req=Number(t.requiredKg||0); const rate=(t.productionRate!=null? Number(t.productionRate) : (req? Math.round(prod/req*100):0));
-  const ops=(d.activeOperators!=null?d.activeOperators:(state.team.filter(x=>x.role==='operator'&&x.active!==false).length));
-  const helps=(d.activeHelpers!=null?d.activeHelpers:(state.team.filter(x=>x.role==='helper'&&x.active!==false).length));
+  // Server is the source of truth for Active counts (assignment-holding
+  // operators, Occupied helpers) — never the staff login accounts.
+  const ops=(d.activeOperators!=null?d.activeOperators:0);
+  const helps=(d.activeHelpers!=null?d.activeHelpers:0);
   // Sir's order 2026-12-02: NO names on the offday card — unit-wise
   // counts only (e.g. "Unit-2: 3"). The list still carries floor per
   // person; the names are simply never rendered.
