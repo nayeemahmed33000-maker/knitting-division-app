@@ -2,7 +2,7 @@
 // Static assets: cache-first. API calls: network-first, never cached.
 // Navigation / HTML: stale-while-revalidate — repeat visits open instantly
 // from cache while the newest version downloads in the background.
-const CACHE = 'knitting-app-v22';
+const CACHE = 'knitting-app-v23';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/config.js', '/icon-192.png', '/icon-512.png', '/logo.jpg', '/meeting-alarm.mp3'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
