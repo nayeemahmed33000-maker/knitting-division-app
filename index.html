@@ -653,6 +653,20 @@ async function pushBtnTap(){
 }
 
 /* ===== DASHBOARD ===== */
+// Date range state (Sir 2026-12-03): Dhaka date, default today.
+let dashFrom='', dashTo='';
+const dhakaISO = (off) => { const dt=new Date(Date.now()+6*3600*1000); dt.setUTCDate(dt.getUTCDate()+(off||0)); return dt.toISOString().slice(0,10); };
+function dashPreset(n){
+  if(n===0){ dashFrom=dhakaISO(0); dashTo=dhakaISO(0); }
+  else if(n===1){ dashFrom=dhakaISO(-1); dashTo=dhakaISO(-1); }
+  else { dashFrom=dhakaISO(-6); dashTo=dhakaISO(0); }
+  renderDashboard();
+}
+function dashApplyRange(){
+  if(!dashFrom || !dashTo) return;
+  if(dashFrom>dashTo){ toast('From date To date-er age hote hobe.'); renderDashboard(); return; }
+  renderDashboard();
+}
 function paintDashboard(d, m, b, y, p, cachedAt){
   state.dash=d;
   state.machines=m.machines||m.items||[];
@@ -665,7 +679,12 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   const run=state.programmes.filter(x=>x.status==='running').length;
   const pb=$('progBadge'); pb.textContent=run? toBn(run):''; pb.classList.toggle('hidden', !run);
   const t=d.today||d; const prod=Number(t.productionKg||t.todayProductionKg||0);
-  const req=Number(t.requiredKg||0); const rate=(t.productionRate!=null? Number(t.productionRate) : (req? Math.round(prod/req*100):0));
+  const rate=(t.productionRate!=null? Number(t.productionRate) : null);
+  // Date range (Sir 2026-12-03): server rangeFrom/rangeTo echo kore; na
+  // thakle (purono cache) ajker dhore nao.
+  const rFrom=d.rangeFrom||dhakaISO(0), rTo=d.rangeTo||dhakaISO(0);
+  const isTodayRange=rFrom===dhakaISO(0) && rTo===dhakaISO(0);
+  const rangeLbl=rFrom===rTo ? fmtDateShort(rFrom) : fmtDateShort(rFrom)+' – '+fmtDateShort(rTo);
   // Server is the source of truth for Active counts (assignment-holding
   // operators, Occupied helpers) — never the staff login accounts.
   const ops=(d.activeOperators!=null?d.activeOperators:0);
@@ -685,22 +704,30 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   const c=$('content');
   const savedNote=cachedAt? `<p class="muted small">Showing saved data from ${new Date(cachedAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} — refreshing…</p>` : '';
   c.innerHTML = gmNote() + `
+    <div class="card"><div class="row" style="align-items:flex-end">
+      <div><label style="margin:0 0 4px">From</label><input id="dashFrom" type="date" value="${esc(dashFrom)}" style="max-width:160px" onchange="dashFrom=this.value;dashApplyRange()"></div>
+      <div><label style="margin:0 0 4px">To</label><input id="dashTo" type="date" value="${esc(dashTo)}" style="max-width:160px" onchange="dashTo=this.value;dashApplyRange()"></div>
+      <button class="btn sm" onclick="dashPreset(0)">Today</button>
+      <button class="btn sm ghost" onclick="dashPreset(1)">Yesterday</button>
+      <button class="btn sm ghost" onclick="dashPreset(7)">Last 7 days</button>
+    </div></div>
     <div class="stat-grid">
-      <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">Today's Knitting Production</div><div class="muted small">Rate: ${toBn(rate)}%</div></div>
-      <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">Today's New Bookings</div></div>
-      <div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">Yarn Demand</div></div>
-      <div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">Yarn Issue</div></div>
+      <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">${isTodayRange? "Today's Knitting Production" : 'Knitting Production · '+rangeLbl}</div>${rate!=null? `<div class="muted small">Rate: ${toBn(rate)}%</div>`:''}</div>
+      <div class="stat"><div class="n">${toBn(t.newBookings||t.todayBookings||0)}</div><div class="l">${isTodayRange? "Today's New Bookings" : 'New Bookings · '+rangeLbl}</div></div>
+      <div class="stat"><div class="n">${fmtWeight(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0))}</div><div class="l">${isTodayRange? 'Yarn Demand' : 'Yarn Demand · '+rangeLbl}</div></div>
+      <div class="stat"><div class="n">${fmtWeight(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0))}</div><div class="l">${isTodayRange? 'Yarn Issue' : 'Yarn Issue · '+rangeLbl}</div></div>
       <div class="stat"><div class="n">${toBn(t.machinesRunning!=null?t.machinesRunning:state.machines.filter(x=>x.status==='running').length)}</div><div class="l">Machines Running</div><div class="muted small">${runSmall}</div></div>
       <div class="stat"><div class="n">${toBn(ops)}</div><div class="l">Operators Active</div></div>
       <div class="stat"><div class="n">${toBn(helps)}</div><div class="l">Helpers Active</div></div>
       <div class="stat"><div class="n">${toBn(t.todayOffday||0)}</div><div class="l">Today's Offday</div><div class="muted small">${offSmall}</div></div>
     </div>
+    ${isTodayRange? '' : `<p class="muted small" style="margin:-6px 0 12px">Machines Running, Operators/Helpers Active ar Today's Offday — live, shob shomoy ajker.</p>`}
     <div class="card"><h3>🔔 Meeting Notifications</h3>
       <div id="pushStatus">Checking…</div>
       <div style="margin-top:8px"><button class="btn sm" id="pushBtn" onclick="pushBtnTap()">Notification On Korun</button></div>
       <div class="muted small" style="margin-top:6px">Meeting set hole ba shomoy hole screen off thakleo ba app bondho thakleo notification ashbe — kintu tar jonno ekhane ekbar Allow dite hobe.</div>
     </div>
-    <div class="card"><h3>🕒 Latest Work Updates</h3>
+    <div class="card"><h3>🕒 ${isTodayRange? 'Latest Work Updates' : 'Work Updates · '+rangeLbl}</h3>
       ${feed.length? feed.map(f=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(f.title||f.text||'')}</b><div class="muted small">${esc(f.detail||'')} ${f.date? '· '+esc(f.date):''}</div></div>`).join('') : '<p class="muted">No updates yet.</p>'}
     </div>${savedNote}`;
   // Dashboard-er notification card: shob user-er jonno (menu charao) —
@@ -708,9 +735,12 @@ function paintDashboard(d, m, b, y, p, cachedAt){
   refreshPushStatus();
 }
 async function renderDashboard(){
+  if(!dashFrom){ dashFrom=dhakaISO(0); dashTo=dhakaISO(0); }
   // Speed: goto barer save kora data thakle sathe sathe dekhiye dao, tarpor notun data ene abar paint koro — khali "Loading…" dekhe boshe thakte hobe na.
   // Cache key is PER MEMBER — a floor-scoped member must never see another
   // member's saved dashboard (machines, bookings, yarn, programmes).
+  // Cache sudhu tokhoni cholbe jokhon save kora range ajker select kora
+  // range-er sathe mile — na mille notun kore anbe.
   const dck='knit_dash_cache_'+(state.me&&state.me.id?state.me.id:'anon');
   const c=$('content');
   let painted=false;
@@ -718,7 +748,7 @@ async function renderDashboard(){
     const raw=localStorage.getItem(dck);
     if(raw){
       const cd=JSON.parse(raw);
-      if(cd && cd.d){ paintDashboard(cd.d, cd.m||{}, cd.b||{}, cd.y||{}, cd.p||{}, cd.at); painted=true; }
+      if(cd && cd.d && cd.d.rangeFrom===dashFrom && cd.d.rangeTo===dashTo){ paintDashboard(cd.d, cd.m||{}, cd.b||{}, cd.y||{}, cd.p||{}, cd.at); painted=true; }
     }
   }catch(e){}
   if(!painted) c.innerHTML='<p class="muted">Loading…</p>';
@@ -728,7 +758,7 @@ async function renderDashboard(){
     // user — nothing is hidden by menu here (menus still govern the pages
     // themselves and data entry).
     const [d, m, b, y, p] = await Promise.all([
-      api('/api/dashboard'),
+      api('/api/dashboard',{from:dashFrom, to:dashTo}),
       api('/api/machines/list').catch(()=>({machines:[]})),
       api('/api/bookings/list').catch(()=>({bookings:[]})),
       api('/api/yarn/list').catch(()=>({demands:[]})),
