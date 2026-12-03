@@ -2255,7 +2255,7 @@ function knitCardSheet(id){
 }
 
 /* ===== YARN DEMAND ===== */
-let yarnFilter={buyer:''};
+let yarnFilter={buyer:'', q:''};
 async function renderYarn(){
   const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
   try{
@@ -2273,6 +2273,7 @@ async function renderYarn(){
       <span class="badge b-amber">Open Demands: ${toBn(open.length)}</span>
       <span class="badge b-blue">Total Demand: ${fmtKg(totDem)} kg</span>
       <span class="badge b-green">Allocated: ${fmtKg(totAlloc)} kg</span>
+      <input id="yarnSearch" placeholder="Demand khujun — Demand ID / Requisition No. / Programme No. / CCL" style="flex:1;min-width:220px" value="${esc(yarnFilter.q||'')}" oninput="yarnFilter.q=this.value;renderYarnList()">
       <select id="yarnBuyer" style="max-width:200px" onchange="yarnFilter.buyer=this.value;renderYarnList()">
         <option value="">All Buyers</option>${buyers.map(b=>`<option ${yarnFilter.buyer===b?'selected':''}>${esc(b)}</option>`).join('')}</select>
     </div></div>
@@ -2290,6 +2291,14 @@ function yarnStatusBadge(d){
 function renderYarnList(){
   const el=$('yarnList'); if(!el) return;
   let list=state.yarn; if(yarnFilter.buyer) list=list.filter(d=>d.buyer===yarnFilter.buyer);
+  // Search (Sir 2026-12-03): Demand ID, Requisition No., Programme No.
+  // ba CCL diye khujun — ek box-e shob. CCL likhleo COL-YDE number
+  // pawa jabe (duita ek-i dhora hoy).
+  if(yarnFilter.q){
+    const norm=s=>String(s||'').toLowerCase().replace(/ccl/g,'col');
+    const q=norm(yarnFilter.q.trim());
+    list=list.filter(d=>[d.demandNo,d.number,d.no,d.requisitionNo,d.programNo,d.fileNo].some(v=>norm(v).includes(q)));
+  }
   const groups={}; list.forEach(d=>{ (groups[d.buyer||'—']=groups[d.buyer||'—']||[]).push(d); });
   el.innerHTML = list.length? Object.keys(groups).sort().map(buyer=>{
     const g=groups[buyer], gKg=g.reduce((s,d)=>s+Number(d.demandQty||0),0);
@@ -2308,7 +2317,7 @@ function renderYarnList(){
         <button class="btn sm danger" onclick="deleteYarn('${d.id}')">🗑️ Delete</button>
       </div>`}
     </div>`).join('');
-  }).join('') : '<div class="card"><p class="muted">No demands yet.</p></div>';
+  }).join('') : '<div class="card"><p class="muted">'+((yarnFilter.q||yarnFilter.buyer)?'No demands match this search.':'No demands yet.')+'</p></div>';
 }
 async function allocateYarn(id){
   const kg=Number(toEn($('alloc_'+id).value)); if(!kg||kg<=0) return toast('Enter the allocated quantity in kg.');
