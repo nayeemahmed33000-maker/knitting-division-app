@@ -238,6 +238,7 @@ th{background:#e8d9b0;font-weight:700}
     <button class="nav-item" data-page="programme" onclick="go('programme')">🧶 Programme <span class="cnt hidden" id="progBadge"></span></button>
     <button class="nav-item" data-page="batch" onclick="go('batch')">🎨 Batch</button>
     <button class="nav-item" data-page="yarn" onclick="go('yarn')">🧵 Yarn Demand <span class="cnt hidden" id="yarnBadge"></span></button>
+    <button class="nav-item" data-page="weight" onclick="go('weight')">⚖️ Weight</button>
     <button class="nav-item" data-page="knitcard" onclick="go('knitcard')">🗂️ Knit Card</button>
     <button class="nav-item" data-page="meeting" onclick="go('meeting')">📅 Meeting <span class="cnt hidden" id="meetBadge"></span></button>
     <button class="nav-item hidden" data-page="team" id="teamNav" onclick="go('team')">👥 Team</button>
@@ -279,8 +280,8 @@ const isGM = () => state.me && state.me.role === 'gm';
 const isSS = () => state.me && state.me.role === 'sample_supervisor';
 /* Menu + data-entry permissions (set by the Supervisor from the Team page).
    members with no permissions saved keep today's full access. */
-const ALL_MENUS=['dashboard','machine','floorstatus','booking','programme','batch','yarn','knitcard','meeting','team','workers'];
-const MENU_LABELS={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',knitcard:'Knit Card',meeting:'Meeting',team:'Team',workers:'Workers'};
+const ALL_MENUS=['dashboard','machine','floorstatus','booking','programme','batch','yarn','weight','knitcard','meeting','team','workers'];
+const MENU_LABELS={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',weight:'Weight',knitcard:'Knit Card',meeting:'Meeting',team:'Team',workers:'Workers'};
 const myPerms=()=> (state.me&&state.me.permissions)||null;
 const allowedMenus=()=>{ const p=myPerms(); if(!p||!p.menus) return ALL_MENUS.slice(); return p.menus.filter(m=>ALL_MENUS.includes(m)); };
 const hasMenu=(k)=> isSS() || allowedMenus().includes(k);
@@ -408,7 +409,7 @@ async function logout(){
 }
 
 /* ===== ROUTER / SHELL ===== */
-const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',team:'Team',workers:'Workers',knitcard:'Knit Card',meeting:'Meeting'};
+const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',weight:'Weight',team:'Team',workers:'Workers',knitcard:'Knit Card',meeting:'Meeting'};
 function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
@@ -418,7 +419,7 @@ function go(page){
   closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
   $('pageTitle').textContent=TITLES[page]||'';
-  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, team:renderTeam, workers:renderWorkers, knitcard:renderKnitCard, meeting:renderMeetings}[page]||renderDashboard)();
+  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, weight:renderWeight, team:renderTeam, workers:renderWorkers, knitcard:renderKnitCard, meeting:renderMeetings}[page]||renderDashboard)();
 }
 async function refreshBadges(){
   // Badge counts in ONE parallel round: open yarn demands, running
@@ -729,6 +730,44 @@ async function renderDashboard(){
     paintDashboard(d, m, b, y, p, 0);
     try{ localStorage.setItem(dck, JSON.stringify({at:Date.now(), d, m, b, y, p})); }catch(e){}
   }catch(err){ if(!painted) c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
+}
+/* ===== WEIGHT (Sir order 2026-12-03) ===== */
+// Read-only: shob weight ek jaygay — production, booking, batch, yarn.
+// Notun endpoint lage na; dashboard + bookings + batches-er total use kore.
+async function renderWeight(){
+  const c=$('content'); c.innerHTML='<p class="muted">Loading…</p>';
+  try{
+    const [d, b, bt] = await Promise.all([
+      api('/api/dashboard').catch(()=>({today:{}})),
+      api('/api/bookings/list').catch(()=>({bookings:[]})),
+      api('/api/batches/list',{limit:1, offset:0}).catch(()=>({total:0,totalWeight:0})),
+    ]);
+    const t=d.today||d;
+    const prod=Number(t.productionKg||t.todayProductionKg||0);
+    const bookings=b.bookings||b.items||[];
+    const totGray=bookings.reduce((s,x)=>s+Number(x.totalGrayKg||0),0);
+    const totFin=bookings.reduce((s,x)=>s+Number(x.totalFinishKg||0),0);
+    const yarnDem=Number(t.yarnDemandedTons!=null ? Number(t.yarnDemandedTons)*1000 : (t.yarnDemandedKg||t.yarnDemanded||0));
+    const yarnIss=Number(t.yarnIssuedTons!=null ? Number(t.yarnIssuedTons)*1000 : (t.yarnIssuedKg||t.yarnIssued||0));
+    const bTotal=Number(bt.total||0), bWeight=Number(bt.totalWeight||0);
+    c.innerHTML = gmNote() + `
+    <div class="stat-grid">
+      <div class="stat"><div class="n">${fmtWeight(prod)}</div><div class="l">Today's Knitting Production</div></div>
+      <div class="stat"><div class="n">${fmtWeight(bWeight)}</div><div class="l">Total Batch Weight</div><div class="muted small">${toBn(bTotal)} batches</div></div>
+      <div class="stat"><div class="n">${fmtWeight(totGray)}</div><div class="l">Booking Gray Total</div><div class="muted small">${toBn(bookings.length)} bookings</div></div>
+      <div class="stat"><div class="n">${fmtWeight(totFin)}</div><div class="l">Booking Finish Total</div></div>
+      <div class="stat"><div class="n">${fmtWeight(yarnDem)}</div><div class="l">Yarn Demand</div></div>
+      <div class="stat"><div class="n">${fmtWeight(yarnIss)}</div><div class="l">Yarn Issue</div></div>
+    </div>
+    <div class="card"><h3>📋 Booking-wise Weight</h3>
+      ${bookings.length? `<div style="overflow-x:auto"><table>
+        <tr><th>Booking No</th><th>Buyer</th><th>Date</th><th style="text-align:right">Gray (kg)</th><th style="text-align:right">Finish (kg)</th></tr>
+        ${bookings.map(x=>`<tr><td><b>${esc(x.bookingNo||x.number||'')}</b></td><td>${esc(x.buyer||'')}</td><td>${esc(fmtDateSheet(x.bookingDate))}</td><td style="text-align:right">${fmtKg(x.totalGrayKg||0)}</td><td style="text-align:right">${fmtKg(x.totalFinishKg||0)}</td></tr>`).join('')}
+        <tr><td colspan="3"><b>Total</b></td><td style="text-align:right"><b>${fmtKg(totGray)}</b></td><td style="text-align:right"><b>${fmtKg(totFin)}</b></td></tr>
+      </table></div>` : '<p class="muted">No bookings yet.</p>'}
+    </div>
+    <p class="muted small">1000 kg-er kom hole kg, 1000 kg ba tar beshi hole ton-e dekhano hoy. Batch-er bistarito Batch page-e, yarn-er bistarito Yarn Demand page-e paben.</p>`;
+  }catch(err){ c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
 function machineRowHTML(mc){
   const bits=[];
