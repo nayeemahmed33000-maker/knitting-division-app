@@ -2305,6 +2305,7 @@ function renderYarnList(){
         <button class="btn sm" onclick="allocateYarn('${d.id}')">Allocate</button>
         ${d.status!=='received'? `<button class="btn sm ghost" onclick="receiveYarn('${d.id}')">✓ Yarn Received</button>`:''}
         <button class="btn sm ghost" onclick="yarnForm('${d.id}')">✏️ Edit</button>
+        <button class="btn sm danger" onclick="deleteYarn('${d.id}')">🗑️ Delete</button>
       </div>`}
     </div>`).join('');
   }).join('') : '<div class="card"><p class="muted">No demands yet.</p></div>';
@@ -2315,6 +2316,10 @@ async function allocateYarn(id){
 }
 async function receiveYarn(id){
   try{ await api('/api/yarn/receive',{demandId:id}); toast('Marked as Yarn Received.',1); renderYarn(); }catch(e){ toast(e.message); }
+}
+async function deleteYarn(id){
+  if(!confirm('Delete this demand?')) return;
+  try{ await api('/api/yarn/delete',{id}); toast('Demand deleted.',1); renderYarn(); }catch(e){ toast(e.message); }
 }
 let yarnPendingFile=null, yarnEditId=null;
 function yarnForm(editId){
