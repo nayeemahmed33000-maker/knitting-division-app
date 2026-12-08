@@ -781,9 +781,11 @@ const TOUR = {
   date: '১৬ ডিসেম্বর ২০২৬, বুধবার',
   fee: 1000,
   participants: 0, collected: 0, due: 0, expenses: 0,
-  includes: ['জার্সি / টি-শার্ট','যাতায়াত','সকালের নাস্তা — ভুনা খিচুড়ি','দুপুরের খাবার — গরুর বিরিয়ানি','পার্ক এন্ট্রি'],
+  advance: {contract: 0, paid: 0, remaining: 0},
+  includes: ['জার্সি / টি-শার্ট','নৌকা ভ্রমণ','সকালের নাস্তা — ভুনা খিচুড়ি','দুপুরের খাবার — গরুর বিরিয়ানি','পার্ক এন্ট্রি'],
   contacts: ['01334123500','01676924788'],
-  cats: [['বাস / যাতায়াত',0],['নৌকা / বোট',0],['সকালের নাস্তা',0],['দুপুরের খাবার',0],['বিকালের নাস্তা',0],['পানি ও পানীয়',0],['ব্যানার ও প্রিন্ট',0],['গিফট / পুরস্কার',0],['খেলাধুলা ও বিনোদন',0],['অন্যান্য',0]],
+  cats: [['নৌকা ভাড়া',0],['বক্স ভাড়া',0],['ডেকোরেটর ভাড়া',0],['সকালের নাস্তা',0],['দুপুরের খাবার',0],['পানি',0],['জার্সি / টি-শার্ট',0],['পার্ক এন্ট্রি',0],['ব্যানার ও প্রিন্ট',0],['অন্যান্য',0]],
+  bazarFor: 70,
   updated: '8 Dec 2026'
 };
 function renderTour(){
@@ -796,7 +798,7 @@ function renderTour(){
   c.innerHTML = `
   <div class="card"><h3>🚌 ${esc(t.title)}</h3>
     <p><b>স্থান:</b> ${esc(t.place)} &nbsp;·&nbsp; <b>তারিখ:</b> ${esc(t.date)}</p>
-    <p><b>জনপ্রতি ফি:</b> ${fmtTk(t.fee)}</p>
+    <p><b>জনপ্রতি ফি:</b> ${fmtTk(t.fee)} &nbsp;·&nbsp; <b>বাজার:</b> ${toBn(t.bazarFor)} জনের জন্য</p>
     <p><b>যা যা থাকছে:</b> ${t.includes.map(esc).join(' · ')}</p>
     <p><b>যোগাযোগ:</b> ${t.contacts.map(n=>'<a href="tel:'+n+'">'+n+'</a>').join(' · ')}</p>
   </div>
@@ -806,6 +808,7 @@ function renderTour(){
     <div class="stat"><div class="n">${fmtTk(t.collected)}</div><div class="l">মোট জমা</div></div>
     <div class="stat"><div class="n">${fmtTk(t.due)}</div><div class="l">মোট বাকি</div></div>
     <div class="stat"><div class="n">${fmtTk(t.expenses)}</div><div class="l">মোট খরচ</div></div>
+    <div class="stat"><div class="n">${fmtTk(t.advance.paid)}</div><div class="l">মোট অগ্রিম দেওয়া</div></div>
     <div class="stat"><div class="n">${fmtTk(balance)}</div><div class="l">হাতে অবশিষ্ট</div></div>
     <div class="stat"><div class="n">${fmtTk(perPerson)}</div><div class="l">জনপ্রতি খরচ</div></div>
   </div>
@@ -813,7 +816,12 @@ function renderTour(){
     ${t.cats.map(x=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(x[0])}</span><b>${fmtTk(x[1])}</b></div>`).join('')}
     <div class="row" style="justify-content:space-between;padding:8px 0"><span><b>মোট খরচ</b></span><b>${fmtTk(totExp)}</b></div>
   </div>
-  <p class="muted small">Hisheb Excel onujayi — ${esc(t.updated)}. Ekhono kono ashol naam/taka entry hoy ni, tai shob 0 dekhacche. Excel-e entry hole dashboard-e update kore deoa hobe.</p>`;
+  <div class="card"><h3>🤝 অগ্রিম পেমেন্ট</h3>
+    <div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>মোট চুক্তি মূল্য</span><b>${fmtTk(t.advance.contract)}</b></div>
+    <div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>মোট অগ্রিম দেওয়া</span><b>${fmtTk(t.advance.paid)}</b></div>
+    <div class="row" style="justify-content:space-between;padding:6px 0"><span>অগ্রিমের বাকি দিতে হবে</span><b>${fmtTk(t.advance.remaining)}</b></div>
+  </div>
+  <p class="muted small">Hisheb Excel-er notun Dashboard (Bazar + Advance sheet soho) onujayi — ${esc(t.updated)}. Ekhono kono ashol naam/taka entry hoy ni, tai shob 0 dekhacche. Excel-e entry hole dashboard-e update kore deoa hobe.</p>`;
 }
 
 /* ===== WEIGHT (Sir order 2026-12-03) ===== */
