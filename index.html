@@ -248,6 +248,7 @@ th{background:#e8d9b0;font-weight:700}
     <button class="nav-item" data-page="weight" onclick="go('weight')">⚖️ Weight</button>
     <button class="nav-item" data-page="knitcard" onclick="go('knitcard')">🗂️ Knit Card</button>
     <button class="nav-item" data-page="meeting" onclick="go('meeting')">📅 Meeting <span class="cnt hidden" id="meetBadge"></span></button>
+    <button class="nav-item" data-page="tour" onclick="go('tour')">🚌 Tour</button>
     <button class="nav-item hidden" data-page="team" id="teamNav" onclick="go('team')">👥 Team</button>
     <button class="nav-item" data-page="workers" onclick="go('workers')">👷 Workers</button>
     <div class="side-user">
@@ -287,11 +288,13 @@ const isGM = () => state.me && state.me.role === 'gm';
 const isSS = () => state.me && state.me.role === 'sample_supervisor';
 /* Menu + data-entry permissions (set by the Supervisor from the Team page).
    members with no permissions saved keep today's full access. */
-const ALL_MENUS=['dashboard','machine','floorstatus','booking','programme','batch','yarn','weight','knitcard','meeting','team','workers'];
-const MENU_LABELS={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',weight:'Weight',knitcard:'Knit Card',meeting:'Meeting',team:'Team',workers:'Workers'};
+const ALL_MENUS=['dashboard','machine','floorstatus','booking','programme','batch','yarn','weight','knitcard','meeting','tour','team','workers'];
+const MENU_LABELS={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',weight:'Weight',knitcard:'Knit Card',meeting:'Meeting',tour:'Tour',team:'Team',workers:'Workers'};
 const myPerms=()=> (state.me&&state.me.permissions)||null;
 const allowedMenus=()=>{ const p=myPerms(); if(!p||!p.menus) return ALL_MENUS.slice(); return p.menus.filter(m=>ALL_MENUS.includes(m)); };
-const hasMenu=(k)=> isSS() || allowedMenus().includes(k);
+// Tour is office-wide info — visible to everyone like the Dashboard
+// (Sir order 2026-12-08: shobai dekhbe). No data entry, read-only.
+const hasMenu=(k)=> k==='tour' || isSS() || allowedMenus().includes(k);
 const canEnterData=()=> isSS() || !myPerms() || myPerms().canEnterData!==false;
 /* May this member add/edit on this menu? (GM is view-only; view-only
    members and members without the menu may not.) */
@@ -416,7 +419,7 @@ async function logout(){
 }
 
 /* ===== ROUTER / SHELL ===== */
-const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',weight:'Weight',team:'Team',workers:'Workers',knitcard:'Knit Card',meeting:'Meeting'};
+const TITLES={dashboard:'Dashboard',machine:'Machine',floorstatus:'Floor Status',booking:'Booking',programme:'Programme',batch:'Batch',yarn:'Yarn Demand',weight:'Weight',team:'Team',workers:'Workers',knitcard:'Knit Card',meeting:'Meeting',tour:'Tour'};
 function openDrawer(){ $('sidebar').classList.add('open'); $('overlay').classList.add('show'); }
 function closeDrawer(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('show'); }
 function go(page){
@@ -426,7 +429,7 @@ function go(page){
   closeDrawer();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.page===page));
   $('pageTitle').textContent=TITLES[page]||'';
-  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, weight:renderWeight, team:renderTeam, workers:renderWorkers, knitcard:renderKnitCard, meeting:renderMeetings}[page]||renderDashboard)();
+  ({dashboard:renderDashboard, machine:renderMachine, floorstatus:renderFloorStatus, booking:renderBooking, programme:renderProgramme, batch:renderBatch, yarn:renderYarn, weight:renderWeight, team:renderTeam, workers:renderWorkers, knitcard:renderKnitCard, meeting:renderMeetings, tour:renderTour}[page]||renderDashboard)();
 }
 async function refreshBadges(){
   // Badge counts in ONE parallel round: open yarn demands, running
@@ -767,6 +770,52 @@ async function renderDashboard(){
     try{ localStorage.setItem(dck, JSON.stringify({at:Date.now(), d, m, b, y, p})); }catch(e){}
   }catch(err){ if(!painted) c.innerHTML='<div class="err" style="display:block">'+esc(err.message)+'</div>'; }
 }
+/* ===== TOUR (Sir order 2026-12-08) ===== */
+// Menu-te Tour option, ar vitore alada dashboard — hisheb Excel-er
+// Summary onujayi. Ekhono kono ashol entry hoy ni (Participants-e shudhu
+// example row, Expenses-e kono taka nai), tai shob 0 dekhabe. Excel-e
+// naam/taka boshle TOUR-er number gulo update kore dite hobe.
+const TOUR = {
+  title: 'চাঁদপুর মিনি কক্সবাজার — নৌ ভ্রমণ',
+  place: 'মোহনপুর, চাঁদপুর',
+  date: '১৬ ডিসেম্বর ২০২৬, বুধবার',
+  fee: 1000,
+  participants: 0, collected: 0, due: 0, expenses: 0,
+  includes: ['জার্সি / টি-শার্ট','যাতায়াত','সকালের নাস্তা — ভুনা খিচুড়ি','দুপুরের খাবার — গরুর বিরিয়ানি','পার্ক এন্ট্রি'],
+  contacts: ['01334123500','01676924788'],
+  cats: [['বাস / যাতায়াত',0],['নৌকা / বোট',0],['সকালের নাস্তা',0],['দুপুরের খাবার',0],['বিকালের নাস্তা',0],['পানি ও পানীয়',0],['ব্যানার ও প্রিন্ট',0],['গিফট / পুরস্কার',0],['খেলাধুলা ও বিনোদন',0],['অন্যান্য',0]],
+  updated: '8 Dec 2026'
+};
+function renderTour(){
+  const c=$('content');
+  const t=TOUR;
+  const fmtTk=n=> (Number(n)||0).toLocaleString('en-US')+' ৳';
+  const balance=t.collected-t.expenses;
+  const perPerson=t.participants? Math.round(t.expenses/t.participants) : 0;
+  const totExp=t.cats.reduce((s,x)=>s+x[1],0);
+  c.innerHTML = `
+  <div class="card"><h3>🚌 ${esc(t.title)}</h3>
+    <p><b>স্থান:</b> ${esc(t.place)} &nbsp;·&nbsp; <b>তারিখ:</b> ${esc(t.date)}</p>
+    <p><b>জনপ্রতি ফি:</b> ${fmtTk(t.fee)}</p>
+    <p><b>যা যা থাকছে:</b> ${t.includes.map(esc).join(' · ')}</p>
+    <p><b>যোগাযোগ:</b> ${t.contacts.map(n=>'<a href="tel:'+n+'">'+n+'</a>').join(' · ')}</p>
+  </div>
+  <h3 style="margin:4px 0 10px">📊 Tour Dashboard</h3>
+  <div class="stat-grid">
+    <div class="stat"><div class="n">${toBn(t.participants)}</div><div class="l">মোট অংশগ্রহণকারী</div></div>
+    <div class="stat"><div class="n">${fmtTk(t.collected)}</div><div class="l">মোট জমা</div></div>
+    <div class="stat"><div class="n">${fmtTk(t.due)}</div><div class="l">মোট বাকি</div></div>
+    <div class="stat"><div class="n">${fmtTk(t.expenses)}</div><div class="l">মোট খরচ</div></div>
+    <div class="stat"><div class="n">${fmtTk(balance)}</div><div class="l">হাতে অবশিষ্ট</div></div>
+    <div class="stat"><div class="n">${fmtTk(perPerson)}</div><div class="l">জনপ্রতি খরচ</div></div>
+  </div>
+  <div class="card"><h3>📊 খাত অনুযায়ী খরচ</h3>
+    ${t.cats.map(x=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(x[0])}</span><b>${fmtTk(x[1])}</b></div>`).join('')}
+    <div class="row" style="justify-content:space-between;padding:8px 0"><span><b>মোট খরচ</b></span><b>${fmtTk(totExp)}</b></div>
+  </div>
+  <p class="muted small">Hisheb Excel onujayi — ${esc(t.updated)}. Ekhono kono ashol naam/taka entry hoy ni, tai shob 0 dekhacche. Excel-e entry hole dashboard-e update kore deoa hobe.</p>`;
+}
+
 /* ===== WEIGHT (Sir order 2026-12-03) ===== */
 // Read-only: shob weight ek jaygay — production, booking, batch, yarn.
 // Notun endpoint lage na; dashboard + bookings + batches-er total use kore.
